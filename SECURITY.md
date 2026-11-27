@@ -59,7 +59,7 @@ The guards fail closed: when a guard itself fails, the action is denied. Limits:
 - **Blockers send work back.** The tech lead's review sends back a change with a leaked secret, data loss, an acceptance line not met, or a change that breaks the default branch.
 - **Scope, cost and secrets go to a person.** The agents ask through a `needs::human` issue and stop.
 
-What is not done in `mvp`: no security agent reads the merge requests, and the pipeline's scans are the only security check. `harden` adds one audit of the whole code; `production` adds a security agent on every merge request.
+What is not done in `mvp`: no security agent reads the merge requests, and the pipeline's scans are the only security check. `harden` adds the security agent's audit of the whole code, slice by slice, each finding with a test that shows it; `production` adds a security agent on every merge request.
 
 ## Out of scope
 

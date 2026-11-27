@@ -21,10 +21,12 @@ snap() {
   local main="$1"; shift
   printf '%s\n' "$@" | jq -sc --arg m "$main" '{issues: map(select(has("pipeline") | not)), mrs: map(select(has("pipeline"))), main: {pipeline: $m, sha: "s"}}'
 }
-next() { # role name snapshot [skip-json] -> the job; $STAGE (mvp) and $AUDITED (false) as the runner passes them
+next() { # role name snapshot [skip-json] -> the job; $STAGE (mvp) and $AUDIT (not mapped) as the runner passes them
   jq -c -L "$ROOT/bin" --arg role "$1" --arg name "$2" --argjson devs '["ana","rui"]' --argjson queue 2 \
-    --argjson skip "${4:-[]}" --arg stage "${STAGE:-mvp}" --argjson audited "${AUDITED:-false}" 'include "next"; next' <<<"$3"
+    --argjson skip "${4:-[]}" --arg stage "${STAGE:-mvp}" --argjson audit "${AUDIT:-$NOT_MAPPED}" 'include "next"; next' <<<"$3"
 }
+NOT_MAPPED='{"mapped":false,"todo":[]}' AUDITED='{"mapped":true,"todo":[]}'
+TWO_SLICES='{"mapped":true,"todo":[{"slice":"auth","paths":["src/auth/**"]},{"slice":"api","paths":["src/api/**"]}]}'
 later() { jq -nc --argjson i "$1" '{iid: $i, title: "After the MVP", kind: "later", state: "after-mvp", dev: null, needs_human: false, blocked_by: [], ask_for: null, labels: ["compasso::after-mvp"]}'; }
 
 @test "developer: nothing assigned to it is no job, so no model starts" {
@@ -147,16 +149,27 @@ later() { jq -nc --argjson i "$1" '{iid: $i, title: "After the MVP", kind: "late
   [ "$(next lead "" "$s" '["review:30"]' | jq -r .job)" = deliver ]
 }
 
-@test "harden: the lead audits the whole code once, after the reviews and before anything else" {
+@test "harden: the lead first maps the code into slices, after the reviews and before anything else" {
   s="$(snap success "$(story 5 in-review ana)" "$(mr 30 5 success)" "$(later 40)" "$(story 9 backlog "")")"
   STAGE=harden; [ "$(next lead "" "$s" | jq -r .job)" = review ]
   [ "$(next lead "" "$s" '["review:30"]')" = '{"job":"audit","iids":[],"key":"audit"}' ]
-  AUDITED=true; [ "$(next lead "" "$s" '["review:30"]')" = '{"job":"drain","iids":[40],"key":"drain:40"}' ]
+  AUDIT="$AUDITED"; [ "$(next lead "" "$s" '["review:30"]')" = '{"job":"drain","iids":[40],"key":"drain:40"}' ]
+}
+
+@test "harden: then one slice per job, the list drained between slices so the fixes start early" {
+  STAGE=harden AUDIT="$TWO_SLICES"
+  s="$(snap success "$(later 40)" "$(feature 4 building)")"
+  [ "$(next lead "" "$s" | jq -r .job)" = drain ]
+  s="$(snap success "$(feature 4 building)")"
+  [ "$(next lead "" "$s")" = '{"job":"audit","iids":[],"slice":"auth","paths":["src/auth/**"],"key":"audit:auth"}' ]
+  [ "$(next lead "" "$s" '["audit:auth"]' | jq -r .slice)" = api ]
+  [ "$(next lead "" "$s" '["audit:auth","audit:api"]' | jq -r .job)" = deliver ]
+  STAGE=production; [ "$(next lead "" "$s" | jq -r .job)" = deliver ]
 }
 
 @test "harden: an open after-MVP list is drained into stories; in the MVP it only grows" {
   s="$(snap success "$(later 40)" "$(feature 4 building)")"
-  STAGE=harden AUDITED=true; [ "$(next lead "" "$s")" = '{"job":"drain","iids":[40],"key":"drain:40"}' ]
+  STAGE=harden AUDIT="$AUDITED"; [ "$(next lead "" "$s")" = '{"job":"drain","iids":[40],"key":"drain:40"}' ]
   STAGE=mvp; [ "$(next lead "" "$s" | jq -r .job)" = deliver ]
 }
 

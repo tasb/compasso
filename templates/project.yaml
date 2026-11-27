@@ -70,7 +70,7 @@ approvals:
 
 stage: production             # mvp | harden | production: how much each change is checked before it merges
                               #   mvp: the pipeline's scans and the tech lead's blocker-only review; the rest goes to one after-MVP list
-                              #   harden: as mvp, plus one audit of the whole code and the after-MVP list drained into stories
+                              #   harden: as mvp, plus an audit of the whole code, slice by slice, and the after-MVP list drained into stories
                               #   production: a reviewer and a security agent on every change, one rework round
 
 run:                          # bin/run.sh, started by cron on each agent's machine: one job per run, in a fresh session

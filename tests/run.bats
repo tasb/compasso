@@ -150,27 +150,45 @@ run_() { "$ROOT/bin/run.sh" "$@" --repo "$REPO"; }
   [ "$(tail -1 "$RUNNER/events.jsonl" | jq -r .job)" = red-main ]
 }
 
-@test "harden: the lead audits the whole code once; the next runs go on with the rest" {
+@test "harden: the lead maps the code into slices, audits one slice per run, then goes on with the rest" {
   cfg_set '.stage = "harden"'
   issues '[]'
   as lead
-  run run_ lead
+  FAKE_CLAUDE_DO="mkdir -p '$RUNNER/audit' && printf 'auth: src/auth/**\napi: src/api/** src/routes.js\n' > '$RUNNER/audit/slices'" run run_ lead
   [ "$status" -eq 0 ]
   [ "$(cat "$FAKE_CLAUDE_LOG")" = '-p /compasso:lead {"job":"audit","iids":[],"key":"audit"} --output-format json --permission-mode bypassPermissions' ]
-  [ -f "$RUNNER/audited" ]
+  : > "$FAKE_CLAUDE_LOG"
+  run run_ lead
+  [ "$(cat "$FAKE_CLAUDE_LOG")" = '-p /compasso:lead {"job":"audit","iids":[],"slice":"auth","paths":["src/auth/**"],"key":"audit:auth"} --output-format json --permission-mode bypassPermissions' ]
+  : > "$FAKE_CLAUDE_LOG"
+  run run_ lead
+  [ "$(cat "$FAKE_CLAUDE_LOG")" = '-p /compasso:lead {"job":"audit","iids":[],"slice":"api","paths":["src/api/**","src/routes.js"],"key":"audit:api"} --output-format json --permission-mode bypassPermissions' ]
   : > "$FAKE_CLAUDE_LOG"
   run run_ lead
   [ "$output" = "run: lead - nothing to do" ]
   [ ! -s "$FAKE_CLAUDE_LOG" ]
 }
 
-@test "harden: an audit that fails is not recorded, and runs again" {
+@test "harden: a map that writes no slices, or a slice that fails, is not recorded, and runs again" {
   cfg_set '.stage = "harden"'
   issues '[]'
   as lead
+  run run_ lead
+  [ "$status" -eq 1 ]
+  [ "$(tail -1 "$RUNNER/events.jsonl" | jq -c '{key, result}')" = '{"key":"audit","result":"failed"}' ]
+  mkdir -p "$RUNNER/audit"; echo 'auth: src/auth/**' > "$RUNNER/audit/slices"
   FAKE_CLAUDE_EXIT=3 run run_ lead
   [ "$status" -eq 1 ]
-  [ ! -f "$RUNNER/audited" ]
+  [ ! -f "$RUNNER/audit/done" ]
+}
+
+@test "harden: a checkout that audited before slices counts as audited" {
+  cfg_set '.stage = "harden"'
+  issues '[]'
+  as lead
+  mkdir -p "$RUNNER"; echo abc > "$RUNNER/audited"
+  run run_ lead
+  [ "$output" = "run: lead - nothing to do" ]
 }
 
 @test "one run at a time per role and name: a second one exits at once; a stale lock is taken over" {

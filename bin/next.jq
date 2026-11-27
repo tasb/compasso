@@ -2,7 +2,8 @@
 # starts a model only when there is a job. Named arguments:
 #   $role   lead | dev        $name   the developer's name (dev)
 #   $devs   the developers' names        $queue   ready stories each developer should have waiting
-#   $stage  mvp | harden | production        $audited  the lead's machine already audited the code in harden
+#   $stage  mvp | harden | production
+#   $audit  the harden audit on the lead's machine (bin/audit.sh state): {mapped, todo: [{slice, paths}]}
 #   $skip   job keys that failed run.failures times: not run while the person asked about them has not answered
 # A job is {job, iids, key} (and mrs, devs where they apply); key names it for the failure count.
 #   dev:  rework (its merge request was sent back, or its pipeline failed) > build (a story it was building)
@@ -11,7 +12,8 @@
 # none comes last); then the oldest.
 #   lead: unblock (a question answered; the runner does it without a model) > red-main (no fix open, or the fix
 #         failed: mrs; none while a person is asked) > review (every green merge request but the fix, one job)
-#         > in harden: audit (the whole code, once) > in harden and production: drain (the after-MVP list into stories)
+#         > in harden: audit (map the code into slices, once) > in harden and production: drain (the after-MVP list
+#         into stories) > in harden: audit (the next slice not audited; drained as it goes, so the fixes start early)
 #         > deliver (a feature being built with no open story of it, main green) > assign (devs: the developers
 #         short of ready stories, fewest first) > plan
 
@@ -49,8 +51,9 @@ def lead_job:
       (if $s.main.pipeline == "failed" and ($fixes | all(.pipeline == "failed")) and ($red_asked | not)
        then job("red-main"; []; {mrs: ($fixes | map(.iid))}; [$s.main.sha]) else empty end),
       (if ($green | length) > 0 then job("review"; $green | map(.story); {mrs: ($green | map(.iid))}; $green | map(.iid)) else empty end),
-      (if $ARGS.named.stage == "harden" and ($ARGS.named.audited | not) then {job: "audit", iids: [], key: "audit"} else empty end),
+      (if $ARGS.named.stage == "harden" and ($ARGS.named.audit.mapped | not) then {job: "audit", iids: [], key: "audit"} else empty end),
       (if $ARGS.named.stage == "harden" or $ARGS.named.stage == "production" then ($s.issues | map(select(.kind == "later")) | sort_by(.iid)[] | job("drain"; [.iid])) else empty end),
+      (if $ARGS.named.stage == "harden" then ($ARGS.named.audit.todo[] | {job: "audit", iids: [], slice, paths, key: "audit:\(.slice)"}) else empty end),
       (if $s.main.pipeline == "success"
        then ($s.issues | map(select(.kind == "feature" and .state == "building" and (.iid as $f | $s.issues | any(work and .feature == $f) | not)))
              | sort_by(.iid)[] | job("deliver"; [.iid])) else empty end),

@@ -37,8 +37,8 @@ rm -f "$e"
 # next.jq reads its role from named arguments: run it once per role
 if [ "$snap" != null ]; then
   nx() { jq -c -L "$BIN" --arg role "$1" --arg name "$2" --argjson devs "$devs" --argjson queue "$(cfg '.team.queue.min // 2')" \
-    --arg stage "$(cfg .stage)" --argjson audited "$([ -f "$DIR/audited" ] && echo true || echo false)" --argjson skip "$stuck" \
-    'include "next"; next | if .job then {job, iids, mrs} else null end' <<<"$snap"; }
+    --arg stage "$(cfg .stage)" --argjson audit "$("$BIN/audit.sh" state --repo "$REPO")" --argjson skip "$stuck" \
+    'include "next"; next | if .job then {job, iids, mrs} + (if .slice then {slice} else {} end) else null end' <<<"$snap"; }
   nexts="$(nx lead "" | jq -c '{lead: .}')"
   for d in $(jq -r '.[]' <<<"$devs"); do nexts="$(jq -c --arg d "$d" --argjson j "$(nx dev "$d")" '. + {($d): $j}' <<<"$nexts")"; done
 fi
@@ -57,7 +57,7 @@ out="$(jq -n -c --argjson s "$snap" --arg err "$err" --arg stage "$(cfg '.stage 
 
 if [ "$JSON" -eq 1 ]; then echo "$out"; exit "$rc"; fi
 jq -r '
-  def job: if . == null then "nothing" else "\(.job) \((.iids // []) | map("#\(.)") | join(" "))\(if (.mrs // []) | length > 0 then " " + (.mrs | map("!\(.)") | join(" ")) else "" end)" end;
+  def job: if . == null then "nothing" else "\(.job)\(if .slice then " " + .slice else "" end) \((.iids // []) | map("#\(.)") | join(" "))\(if (.mrs // []) | length > 0 then " " + (.mrs | map("!\(.)") | join(" ")) else "" end)" end;
   "Stage: \(.stage)",
   if .tracker then "Tracker: \(.tracker)" else
     "Main: \(.main)",

@@ -18,7 +18,7 @@
 # and the job is skipped while that question is open; once the person closes it, the job starts over.
 # Files in .compasso/runs/runner/: events.jsonl (one line per run: the job, its stories, the result, the seconds and,
 # when the harness reports them, the session's tokens, cost and model - its subagents included), failures.json, logs/, <role>-<name>.lock,
-# audited (in harden, the lead's audit of the whole code is done: delete it to audit again)
+# audit/ (in harden, the lead's audit slice by slice: bin/audit.sh; delete it to audit again)
 #
 # Exit: 0 idle, busy or the job moved on | 1 usage, a tracker failure or a failed job
 set -u
@@ -105,7 +105,7 @@ next_job() { # the role's next job now; a stuck job is skipped while its questio
   jq --argjson asked "$asked" --argjson n "$n" \
     'with_entries(select(.value < $n or (("stuck-" + (.key | gsub("[^A-Za-z0-9]"; "-"))) as $k | $asked | index($k))))' "$FAIL" > "$FAIL.tmp" && mv "$FAIL.tmp" "$FAIL"
   jq -c -L "$BIN" --arg role "$ROLE" --arg name "$NAME" --argjson devs "$(yq -o=json -I0 '.team.developers // []' "$REPO/.compasso/project.yaml")" \
-    --argjson queue "$(cfg '.team.queue.min // 2')" --arg stage "$(cfg .stage)" --argjson audited "$([ -f "$DIR/audited" ] && echo true || echo false)" \
+    --argjson queue "$(cfg '.team.queue.min // 2')" --arg stage "$(cfg .stage)" --argjson audit "$("$BIN/audit.sh" state --repo "$REPO")" \
     --argjson skip "$(jq -c --argjson n "$n" '[to_entries[] | select(.value >= $n) | .key]' "$FAIL")" \
     'include "next"; next' <<<"$snap"
 }
@@ -153,8 +153,10 @@ ls -1t "$DIR/logs" | tail -n +51 | while read -r f; do rm -f "$DIR/logs/$f"; don
 result=done
 if [ "$rc" -eq 142 ]; then result=timeout
 elif [ "$rc" -ne 0 ]; then result=failed
-elif [ "$kind" = audit ]; then   # done once per harden stage, on this machine: the tracker shows no state for it
-  git -C "$REPO" rev-parse HEAD 2>/dev/null > "$DIR/audited" || : > "$DIR/audited"
+elif [ "$kind" = audit ]; then   # the tracker shows no state for it: this machine records it (bin/audit.sh)
+  slice="$(jq -r '.slice // empty' <<<"$job")"
+  if [ -n "$slice" ]; then "$BIN/audit.sh" done --repo "$REPO" --slice "$slice"
+  else "$BIN/audit.sh" check --repo "$REPO" >> "$log" 2>&1 || result=failed; fi
 elif [ -n "$skill" ]; then   # a session can end well and leave the work where it was; a shell job's exit says it all
   after="$(next_job)" || after='{}'
   [ "$(jq -r '.key // empty' <<<"$after")" = "$key" ] && result=no-progress

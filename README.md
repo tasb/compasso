@@ -63,7 +63,7 @@ Each agent's machine has one crontab line, printed by `bin/cron.sh` at setup. Cr
 | Agent | Jobs, first match wins |
 |---|---|
 | Developer (`/compasso:build`) | **rework** its merge request (sent back, or its pipeline failed) · **build** a story it started · **build** its next ready story: bugs first, the most severe first, then the earliest sprint |
-| Tech lead | **unblock** a story whose question a person closed · **red-main**: revert what turned the default branch red · **review** every green merge request · **audit** the whole code (harden, once) · **drain** the after-MVP list into stories (harden, production) · **deliver** a feature whose stories are all merged · **assign** a story to the developer with the fewest ready ones · **plan** the next feature into stories |
+| Tech lead | **unblock** a story whose question a person closed · **red-main**: revert what turned the default branch red · **review** every green merge request · **audit** the whole code, slice by slice (harden) · **drain** the after-MVP list into stories (harden, production) · **deliver** a feature whose stories are all merged · **assign** a story to the developer with the fewest ready ones · **plan** the next feature into stories |
 
 Unblock, red-main and assign are done by the shell, without a model. The rest run as one headless session (`/compasso:lead` or `/compasso:build` with the job) for at most `run.job_minutes`. A job that fails or makes no progress `run.failures` times in a row is skipped, and a person is asked about it; once they close the question, it starts over.
 
@@ -75,7 +75,7 @@ The tech lead is told to aim for pace: close merge requests, stories and feature
 
 | | `mvp` | `harden` | `production` |
 |---|---|---|---|
-| Security | the pipeline's secret and SAST scans | as mvp, plus one audit of the whole code | a security agent on every merge request |
+| Security | the pipeline's secret and SAST scans | as mvp, plus the security agent's audit of the whole code, slice by slice | a security agent on every merge request |
 | Review | the tech lead, one pass, blockers only | as mvp | the tech lead, a reviewer and security, one pass each |
 | Tests | the developer writes them | as mvp | the tester writes them; the developer never changes them; one extra pass on uncovered lines |
 | Pipeline | verify and scans | as mvp | verify, scans, e2e and coverage |

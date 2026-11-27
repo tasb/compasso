@@ -12,7 +12,7 @@
    - **Test frameworks:** it shows, per language, what you already use for unit, API, browser e2e, coverage and property-based tests. Compasso's default fills only an area where you have nothing, and is added by the first story that needs it. Your frameworks are never replaced.
    - **Test paths:** check `test_paths` matches your layout. In `production` the tester writes files there and the developer never changes them.
    - **Sensitive paths:** name the folders for authentication, payments, personal data and secrets (`risk.sensitive_paths`). Security plans abuse cases for stories that touch them.
-   - **Stage:** a product people already use is usually `production`: a reviewer and a security agent read every merge request, and the pipeline runs e2e and coverage.
+   - **Stage:** a product people already use is usually `production`: a reviewer and a security agent read every merge request, and the pipeline runs e2e and coverage. Code built without review (for example straight from a coding agent) starts in `harden`: the security agent and the tech lead audit it slice by slice, each finding becomes a story whose test shows the flaw, and you move to `production` once the hardening feature is delivered.
    - **Pipeline:** on GitLab, add the generated file to your existing `.gitlab-ci.yml` with one `include`. On GitHub, it writes `.github/workflows/compasso.yml` next to your workflows, and `tracker.sh protect` (after you agree) sets the branch rules.
    - It creates Compasso's labels and issue templates. Templates you already have are kept.
    - **Staging and people:** the command that deploys the default branch to staging, its address, and who answers the agents' questions (`people.ask`).

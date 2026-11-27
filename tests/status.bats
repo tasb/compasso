@@ -42,6 +42,14 @@ st() { "$ROOT/bin/status.sh" --repo "$REPO" "$@"; }
   [[ "$output" == *"  rui: nothing"* ]] || false
 }
 
+@test "harden: the tech lead's next audit slice is named" {
+  cfg_set '.stage = "harden"'
+  d="$REPO/.compasso/runs/runner"; mkdir -p "$d/audit"; echo 'auth: src/auth/**' > "$d/audit/slices"
+  echo '{"red-main:m2": 2, "review:7": 2, "drain:30": 2}' > "$d/failures.json"
+  run st
+  [[ "$output" == *"  lead: audit auth"* ]] || false
+}
+
 @test "status changes nothing: only reads reach the tracker, and no runner file is written" {
   st >/dev/null
   ! grep -qE -- '-X (POST|PUT|DELETE)' "$GLAB_STUB_DIR/calls.log" || false

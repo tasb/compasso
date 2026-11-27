@@ -2,6 +2,15 @@
 
 Versions follow `version` in `.claude-plugin/plugin.json`. Claude Code updates an installed plugin only when this version changes, so every change users should receive ships in a new version.
 
+## 4.0.1 (2026-11-26)
+
+The `harden` audit covers the whole code: one 60-minute session of the tech lead could only read the riskiest part of an app built without review. Upgrade notes for the agent: [docs/releases/4.0.1.md](docs/releases/4.0.1.md).
+
+- **Slice by slice.** The first audit job maps the code into 1 to 20 slices (sensitive paths, then each entry point, then the rest) in `.compasso/runs/runner/audit/slices`; each next job audits one slice. `bin/audit.sh` keeps the state; `/compasso:status` names the next slice.
+- **The security agent audits each slice,** the code read as a whole, with its severity floor; the tech lead reads the same slice for data, reliability and tests.
+- **A test per finding.** Each finding carries a `Test: Given …, When …, Then …` line that fails today; the drain makes it an acceptance line of its story, so the review sees the fix work.
+- **The list is drained between slices,** so the developers start fixing while the audit goes on.
+
 ## 4.0.0 (2026-11-18)
 
 A rebuild, from one team's month in `mvp`: 0 of 35 features closed, 77% of the tech lead's polls idle, 261 questions to the person, and sessions that ran for weeks. The MVP is now fast and fails fast; the heavy checks wait for `production`. Upgrade notes for the agent: [docs/releases/4.0.0.md](docs/releases/4.0.0.md).

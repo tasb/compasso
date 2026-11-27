@@ -25,13 +25,14 @@ Each run reads the tracker once and picks one job. With nothing to do it exits a
   1. unblocks a story whose question a person closed;
   2. reverts the merge that turned the default branch red, as a `compasso::fix-main` merge request, and reopens the stories it closed;
   3. reviews every merge request with a green pipeline, one pass, blockers only, and merges it or sends it back;
-  4. in `harden`, audits the whole code once;
+  4. in `harden`, maps the code into slices, once;
   5. in `harden` and `production`, turns the after-MVP list into stories;
-  6. asks people to test a feature on staging once all its stories are merged, then closes it;
-  7. assigns a story to the developer with the fewest ready ones, while one has fewer than `team.queue.min`;
-  8. splits the next `compasso::new` feature into stories.
+  6. in `harden`, audits the next slice: the security agent and the tech lead read it, and each finding goes to the after-MVP list with the test that shows it;
+  7. asks people to test a feature on staging once all its stories are merged, then closes it;
+  8. assigns a story to the developer with the fewest ready ones, while one has fewer than `team.queue.min`;
+  9. splits the next `compasso::new` feature into stories.
 
-Steps 1, 2 and 7 run in the shell, without a model. The others run one headless session for at most `run.job_minutes`.
+Steps 1, 2 and 8 run in the shell, without a model. The others run one headless session for at most `run.job_minutes`.
 
 A run that fails, times out or changes nothing counts against its job. After `run.failures` (2) in a row, a person is asked, and that job is skipped until the question is closed. Other jobs go on.
 
@@ -67,7 +68,7 @@ Before each run the runner brings its checkout to the default branch as origin h
 `stage` in `.compasso/project.yaml` decides how much each change is checked before it merges:
 
 - **`mvp`**, for a product nobody uses yet: the pipeline's secret and SAST scans, and the tech lead's blocker-only review. Everything else goes to one after-MVP list, and none of it becomes work in the MVP. The pipeline leaves out e2e and coverage.
-- **`harden`**: as `mvp`, plus one audit of the whole code. The after-MVP list becomes stories under one hardening feature.
+- **`harden`**: as `mvp`, plus an audit of the whole code, slice by slice, by the security agent and the tech lead. The after-MVP list becomes stories under one hardening feature, each finding's test an acceptance line.
 - **`production`**: a reviewer and a security agent read every merge request with the tech lead. The tester writes each story's tests. The pipeline runs e2e and coverage. Agent sessions run only allowlisted tools (`run.allow` adds more).
 
 To change it:
@@ -77,7 +78,7 @@ To change it:
 3. Commit both and merge them to the default branch.
 4. Nothing else: each runner brings its checkout up to date before its next run.
 
-In `harden`, the tech lead's machine records the audit as done in `.compasso/runs/runner/audited`. Delete that file to audit again.
+In `harden`, the tech lead's machine keeps the audit in `.compasso/runs/runner/audit/`: `slices` (written by the first audit job; edit it to change them) and `done`. Delete the folder to audit again.
 
 ## Good to know
 

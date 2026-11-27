@@ -259,11 +259,12 @@ Each agent's machine has one crontab line, printed by `bin/cron.sh --repo R`:
 1. **unblock** (shell): stories with `needs::human` whose question is closed lose the label (`tracker.sh human-done`);
 2. **red-main** (shell): the default branch's last pipeline failed and no fix is open (or the fix failed): `lead.sh red-main` (section 10);
 3. **review**: every open merge request with a green pipeline, not a draft, not sent back, and not holding a story that waits for a person; one job for all of them;
-4. **audit** (`harden`, once per machine);
+4. **audit** (`harden`): map the code into slices, once per machine (`bin/audit.sh`);
 5. **drain** (`harden`, `production`): an open after-MVP list;
-6. **deliver**: a `compasso::building` feature with no open story or bug, while the default branch is green;
-7. **assign** (shell): a ready story or bug with no developer and not `owner::human`, to the developer with the fewest ready ones, while one has fewer than `team.queue.min`;
-8. **plan**: when a developer is short and nothing is left to assign, the next `compasso::new` feature.
+6. **audit** (`harden`): the next slice not audited;
+7. **deliver**: a `compasso::building` feature with no open story or bug, while the default branch is green;
+8. **assign** (shell): a ready story or bug with no developer and not `owner::human`, to the developer with the fewest ready ones, while one has fewer than `team.queue.min`;
+9. **plan**: when a developer is short and nothing is left to assign, the next `compasso::new` feature.
 
 **Order of work.** Bugs first, by `severity::` (blocker, major, minor; none counts as minor); then the earliest sprint (its milestone's due date; none last); then the oldest. A story is **ready** when it is not started (`compasso::backlog` or no state), nothing open blocks it, and it is not waiting for a person.
 
@@ -282,7 +283,7 @@ Compasso's hooks guard every tool call in every stage (section 24).
 
 A job that exits non-zero, times out or makes no progress counts one failure against its key (the job and its items). After `run.failures` (2) in a row, the runner asks a person (`human.sh ask`, key `stuck-<key>`) with the log's path, and the job is skipped while that question is open. Once the person closes it, the count is cleared and the job starts over.
 
-Files in `.compasso/runs/runner/`: `events.jsonl` (one line per run), `failures.json`, `logs/` (one per session), `<role>-<name>.lock`, `cron.log`, and `audited` (the tech lead's audit is done; delete it to audit again).
+Files in `.compasso/runs/runner/`: `events.jsonl` (one line per run), `failures.json`, `logs/` (one per session), `<role>-<name>.lock`, `cron.log`, and `audit/` (the tech lead's slices and those audited, `bin/audit.sh`; delete it to audit again).
 
 ## 6. Stages
 
@@ -290,7 +291,7 @@ Files in `.compasso/runs/runner/`: `events.jsonl` (one line per run), `failures.
 
 | | `mvp` | `harden` | `production` |
 |---|---|---|---|
-| Security | the pipeline's secret and SAST scans | as mvp, plus one audit of the whole code | a security agent on every merge request |
+| Security | the pipeline's secret and SAST scans | as mvp, plus the security agent's audit of the whole code, slice by slice | a security agent on every merge request |
 | Review | the tech lead, one pass, blockers only | as mvp | the tech lead, a reviewer and security, one pass each |
 | Tests | the developer writes them | as mvp | the tester writes them; the developer never changes them |
 | Coverage | not measured | not measured | measured locally and in CI; one extra pass on uncovered lines; a warning, never a block |
@@ -309,7 +310,7 @@ One pass over each green merge request, then a decision; never a second pass in 
 - **No blockers:** `lead.sh merge` merges when the pipeline succeeds. A conflicting branch is sent back to rebase, which is not a review round.
 - **Blockers:** `lead.sh rework` labels the merge request `compasso::rework` with a numbered list. One round: blockers found again after a rework go to a person (`needs::human`), and the story waits.
 - **The after-MVP list.** What is worth keeping and is not a blocker goes to one open issue (`lead.sh later`, marked `<!-- compasso:after-mvp list -->`), one comment per merge request. In `mvp` it only waits. In `harden` and `production` the **drain** job groups its entries into stories (blockers and majors first) under one hardening feature (`lead.sh hardening`), drops the rest with a reason, and closes the list. New entries open a new list.
-- **The audit** (`harden`, once): the tech lead reads the whole default branch, highest risk first (security, data, reliability, tests), and adds each finding to the after-MVP list. It fixes nothing.
+- **The audit** (`harden`): the first job maps the code into 1 to 20 slices (sensitive paths first, then each entry point, then the rest); each next job audits one slice: the security agent reads it for security, the tech lead for data, reliability and tests. Each finding goes to the after-MVP list with a `Test:` line that fails today; the drain makes it its story's acceptance line, and drains between slices so the fixes start early. It fixes nothing.
 
 ## 8. Asking a person
 
