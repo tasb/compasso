@@ -60,6 +60,16 @@ team_on() { cfg_set '.team.enabled = true'; }
   for c in sprint-sync push-plan set-state open-mr comment mr-merge; do run p gate --tracker "$c"; [ "$status" -eq 6 ]; done
 }
 
+@test "gate: every persona may run the read-only security review, and so may a repository without Compasso" {
+  team_on
+  for who in "tech-lead" "developer --name ana" "default"; do
+    p set --persona $who >/dev/null
+    p gate --skill security-review
+  done
+  bare="$BATS_TEST_TMPDIR/bare"; mkdir -p "$bare"; git -C "$bare" init -q
+  "$ROOT/bin/persona.sh" gate --repo "$bare" --skill security-review
+}
+
 @test "gate: the runner's jobs - a developer runs build, the tech lead runs lead, neither the other's" {
   team_on; p set --persona developer --name ana >/dev/null
   p gate --skill build

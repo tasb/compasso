@@ -98,6 +98,7 @@ The agents ask through one kind of issue, `needs::human`, assigned to `people.as
 | `/compasso:plan` | a person | The first sprint split into one-day stories: checked, reviewed by security, approved, pushed. Later features are split by the tech lead's plan job |
 | `/compasso:present` | a person | The solution presentation (HTML) |
 | `/compasso:status` | anyone | Read-only: stage, the default branch's pipeline, what waits for a person, merge requests, each developer's work, each agent's next job, this machine's last runs |
+| `/compasso:security-review [full \| diff [base]]` | anyone | A deep, read-only security review of the whole code (default) or of a diff and the code it reaches: attack surface, installed scanners, parallel hunt, every finding verified by a second agent, a report with a test per finding |
 | `/compasso:report` | a person | The sprint's HTML report |
 | `/compasso:build <job>` | the runner | A developer's job: one story, or one rework |
 | `/compasso:lead <job>` | the runner | A tech lead's job: review, deliver, plan, audit or drain |

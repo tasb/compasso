@@ -27,7 +27,7 @@
 |---|---|---|
 | Tech lead | Reviews and merges, delivers features to staging, plans features into stories, assigns, reverts a red default branch, asks people | Builds a story |
 | Developer | Builds and reworks what carries its name, opens the merge request | Merges, plans, changes scope or settings |
-| Default (no persona) | Only reads a team project: `/compasso:status`, `/compasso:report`, `/compasso:present` | |
+| Default (no persona) | Only reads a team project: `/compasso:status`, `/compasso:report`, `/compasso:present`, `/compasso:security-review` | |
 
 - The tech lead decides everything except scope, cost and secrets. Those become a `needs::human` question.
 - A developer that needs something only a person can give (a secret, access, a scope decision) asks once and moves on to other work.

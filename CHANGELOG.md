@@ -2,6 +2,12 @@
 
 Versions follow `version` in `.claude-plugin/plugin.json`. Claude Code updates an installed plugin only when this version changes, so every change users should receive ships in a new version.
 
+## 4.0.2 (2026-11-27)
+
+A deep security review on demand, for any repository. Upgrade notes for the agent: [docs/releases/4.0.2.md](docs/releases/4.0.2.md).
+
+- **`/compasso:security-review [full | diff [base]]`.** The whole code by default, or a diff (committed, staged, unstaged and untracked changes since the merge base) with the code it reaches. It maps the attack surface, runs the scanners already installed, hunts slice by slice and across the code (access, input to sinks, secrets and configuration, business logic, supply chain, LLM calls) with the security agent in parallel, and has every finding refuted or confirmed by a second agent. The report, in `.compasso/runs/security-review/`, gives each finding its attack path, exploit, fix and a test that fails today, and says what was not read. It changes no code; any persona may run it, and so may a repository without Compasso.
+
 ## 4.0.1 (2026-11-26)
 
 The `harden` audit covers the whole code: one 60-minute session of the tech lead could only read the riskiest part of an app built without review. Upgrade notes for the agent: [docs/releases/4.0.1.md](docs/releases/4.0.1.md).

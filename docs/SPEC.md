@@ -206,6 +206,7 @@ Claude Code names; on Codex the same skills are `$compasso-<name>`.
 | `/compasso:plan` | a person | The first sprint split into stories, checked, reviewed by security, approved and pushed |
 | `/compasso:present` | a person | The solution presentation (HTML) |
 | `/compasso:status` | anyone | Read-only: section 17 |
+| `/compasso:security-review [full \| diff [base]]` | anyone | A deep, read-only security review; writes only its report in `.compasso/runs/security-review/` |
 | `/compasso:report` | a person | The sprint's HTML report |
 | `/compasso:build <job>` | the runner | A developer's job: build or rework one story |
 | `/compasso:lead <job>` | the runner | A tech lead's job: review, deliver, plan, audit or drain |

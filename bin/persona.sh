@@ -133,7 +133,7 @@ case "$CMD" in
     fi
     if [ -n "$SKILL" ]; then
       case "$p:$SKILL" in
-        *:setup|*:start|*:status) ;;
+        *:setup|*:start|*:status|*:security-review) ;;
         tech-lead:build) refuse "the tech lead never builds: bin/run.sh assigns the story to a developer" ;;
         tech-lead:*) ;;
         developer:build) ;;
