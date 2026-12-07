@@ -1,8 +1,11 @@
 # Compasso solution architecture. Written by /compasso:architect; checked by bin/architecture-check.sh.
 # Short and direct: each entry says what and why, in a line or two.
+# bin/diagrams.sh draws the functional, flow and infrastructure diagrams from it into architecture.md.
 summary: ""                     # the solution in 2-4 sentences
 stack:                          # one choice per layer, with the reason
   - {layer: "", choice: "", why: ""}
+actors:                         # who and what uses the solution: the functional diagram's left side
+  - {name: "", kind: "person|system", uses: []}   # uses: the components it calls, by name
 components:                     # the parts that run, and which backlog features each one serves
   - name: ""
     responsibility: ""
@@ -12,6 +15,10 @@ components:                     # the parts that run, and which backlog features
     data: []                    # data entities it owns, by name
 integrations:                   # systems outside the solution
   - {name: "", direction: "in|out|both", protocol: "", auth: "", owner: ""}
+flows:                          # the main flows, one per MVP feature at least: each becomes a sequence diagram
+  - name: ""
+    feature: ""                 # the backlog feature key it shows (F-1, ...)
+    steps: []                   # "<from> -> <to>: <what>"; from and to are actors, components or integrations
 data:                           # what is stored
   - {entity: "", owner: "", personal: false, retention: ""}
 observability:
@@ -26,6 +33,13 @@ deployment:
   environments: []              # e.g. [dev, staging, production]
   hosting: ""
   ci: ""
+  resources:                    # the infrastructure: the infra diagram, one box per resource in each environment
+    - name: ""
+      kind: ""                  # compute | database | storage | queue | cache | network | cdn | identity | secrets | monitoring | other
+      service: ""               # the managed service or product, e.g. "Azure Container Apps", "PostgreSQL 16 on RDS"
+      runs: []                  # the components (compute) or data entities (database, storage) it holds, by name
+      environments: []          # where it exists; empty means every environment
+      exposure: ""              # public | private
 decisions:                      # the architecture decisions, each with what was not chosen
   - {title: "", choice: "", alternatives: [], why: ""}
 risks: []

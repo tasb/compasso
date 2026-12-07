@@ -29,6 +29,8 @@ present() { "$ROOT/bin/present.sh" --repo "$REPO" --out "$OUT" --data-out "$D" "
   [ "$(jq -r '.plan.features[0].stories[0] | [.key, .url] | join(" ")' "$D")" = "S-1 https://github.com/acme/app/issues/6" ]
   [ "$(jq -r '.plan.features[0].stories[1].url' "$D")" = null ]
   [ "$(jq -c '.decisions' "$D")" = '[{"source":"product/discover.md","text":"Stripe for payments (@tasb, 2026-10-03)"}]' ]
+  [ "$(jq -c '[(.architecture.actors | length), (.architecture.flows | length), (.architecture.deployment.resources | length)]' "$D")" = '[2,4,3]' ]
+  grep -q 'functional(a)' "$OUT" && grep -q 'infrastructure(a.deployment)' "$OUT"
 }
 
 @test "text from the documents can never end the data block or run as code" {
@@ -77,4 +79,17 @@ present() { "$ROOT/bin/present.sh" --repo "$REPO" --out "$OUT" --data-out "$D" "
   [[ "$phone" == *"nav button { position: static"* ]] || false
   margin="$(grep -oE '^section \{[^}]*scroll-margin-top: [0-9]+px' "$OUT" | grep -oE '[0-9]+px$' | tr -d px)"
   [ "$margin" -ge 96 ]
+}
+
+@test "the page draws the functional view and the infrastructure, with the flows (headless Chrome, when installed)" {
+  chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  [ -x "$chrome" ] || chrome="$(command -v google-chrome chromium 2>/dev/null | head -1)"
+  [ -n "$chrome" ] && [ -x "$chrome" ] || skip "no Chrome to render the page"
+  cp "$ROOT/tests/fixtures/architecture.yaml" "$REPO/.compasso/product/architecture.yaml"
+  present >/dev/null
+  dom="$(perl -e 'alarm 60; exec @ARGV' "$chrome" --headless=new --disable-gpu --no-first-run --user-data-dir="$BATS_TEST_TMPDIR/chrome" --dump-dom "file://$OUT" 2>/dev/null)"
+  [[ "$dom" == *'aria-label="Functional view"'* ]] || false
+  [[ "$dom" == *'aria-label="Infrastructure"'* ]] || false
+  [[ "$dom" == *'<li>API → Payments: charge</li>'* ]] || false
+  [[ "$dom" != *'aria-label="Components"'* ]] || false   # the functional view replaces the components-only diagram
 }

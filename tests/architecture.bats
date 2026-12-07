@@ -54,3 +54,44 @@ check() { "$ROOT/bin/architecture-check.sh" --repo "$REPO"; }
   [[ "$output" == *"every decision needs a title, a choice and why"* ]] || false
   [[ "$output" == *"stack: every layer needs a choice and why"* ]] || false
 }
+
+@test "the functional diagram's parts: actors that use components, flows whose steps name known parts" {
+  yq -i '.actors[0].uses = ["Shop"] | .flows[0].steps += ["Web calls API"] | .flows[1].steps += ["Web -> Redis: cache"] | .flows[2].feature = "F-9"' "$A"
+  run check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"actor Customer uses Shop, which is not a component"* ]] || false
+  [[ "$output" == *"flow Browse the catalog: step 3 is not '<from> -> <to>: <what>'"* ]] || false
+  [[ "$output" == *"flow Add to cart: Redis is not an actor, a component or an integration"* ]] || false
+  [[ "$output" == *"flow Pay shows F-9, which is not in the backlog"* ]] || false
+  yq -i 'del(.actors)' "$A"
+  run check
+  [[ "$output" == *"actors is empty"* ]] || false
+}
+
+@test "an MVP feature with no flow is a note; a name shared by an actor and a component is an error" {
+  yq -i 'del(.flows[3])' "$A"
+  run check
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"note   MVP feature F-0 has no flow"* ]] || false
+  yq -i '.actors[0].name = "Web"' "$A"
+  run check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Web names more than one actor, component or integration"* ]] || false
+}
+
+@test "the infrastructure diagram's parts: every component runs on a resource, in known environments" {
+  yq -i '.deployment.resources[0].runs = ["Web", "API", "Search"] | .deployment.resources[1].environments = ["qa"] | .deployment.resources[2].kind = "vault"' "$A"
+  run check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"component Payments runs on no resource"* ]] || false
+  [[ "$output" == *"resource App runs Search, which is not a component or a data entity"* ]] || false
+  [[ "$output" == *"resource Database is in qa, which is not in deployment.environments"* ]] || false
+  [[ "$output" == *"resource Secrets: every resource needs a name, a kind"* ]] || false
+  yq -i '.deployment.resources[1].runs = ["Order"] | .deployment.resources[0].runs = ["Web", "API", "Payments"] | .deployment.resources[1].environments = [] | .deployment.resources[2].kind = "secrets"' "$A"
+  run check
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"note   data Customer is stored on no resource"* ]] || false
+  yq -i 'del(.deployment.resources)' "$A"
+  run check
+  [[ "$output" == *"deployment.resources is empty"* ]] || false
+}

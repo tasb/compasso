@@ -22,7 +22,9 @@
    - **The work is scattered across tracker issues:** `/compasso:discover` with the issue numbers, then `/compasso:backlog` and `/compasso:roadmap`. The issues become features with rough hours and an MVP line, or a "next release" line.
    - **One feature to start with:** file it as a Feature. See [One idea, one feature](one-idea.md).
 
-3. **Set up the team and start the runner.** See [A team of agents](team.md) and [Running the team](running.md).
+3. **Document the architecture as it is:** `/compasso:architect` reads the code and the infrastructure code (Terraform, Bicep, Helm, Compose) and draws the functional view, the main flows and the infrastructure per environment in `.compasso/product/architecture.md`. New people and the security agent start from it. Each story that changes a component or the infrastructure keeps it up to date.
+
+4. **Set up the team and start the runner.** See [A team of agents](team.md) and [Running the team](running.md).
 
 ## What changes for the team
 

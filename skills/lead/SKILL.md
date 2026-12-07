@@ -48,7 +48,8 @@ One job, then stop. `bin/run.sh` started this session with the job as JSON (`{"j
    - vertical slices, each one merge request, each useful on its own;
    - the first feature of a project deploys an empty app to staging, so every later merge can be tested there;
    - acceptance lines a test can check (Given/When/Then), the Verify commands that prove them, and `tests`: `unit`, `e2e` or both;
-   - dependencies only where one story truly needs another merged first.
+   - dependencies only where one story truly needs another merged first;
+   - a story that adds a component, an integration, a data store or infrastructure lists `.compasso/product/architecture.yaml` in its `touches`, when the repository has one: its developer updates the architecture and draws it again in the same merge request.
 3. For each story, in dependency order: write `RUN/story-<n>.json` (RUN is `.compasso/runs/F<feature>`) with `as`, `want`, `so_that`, `acceptance`, `verify`, `tests`, and optionally `touches` and `depends_on` (`["#<iid>"]` of a story already written), then `bash ${CLAUDE_PLUGIN_ROOT}/bin/lead.sh story --repo . --feature <feature> --title "<title>" --from RUN/story-<n>.json`. It writes the story in the feature's sprint, under the feature, with the feature's developer if it has one.
 4. `tracker.sh set-state --repo . --iid <feature> --state building`. The runner assigns the stories and delivers the feature when they are all closed. Stop.
 

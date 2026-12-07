@@ -3,12 +3,20 @@ stack:
   - {layer: Frontend, choice: React + Vite, why: The prototype is already React-like; the team knows it}
   - {layer: Backend, choice: Node.js + Fastify, why: One language end to end}
   - {layer: Database, choice: PostgreSQL, why: Orders need transactions}
+actors:
+  - {name: Customer, kind: person, uses: [Web]}
+  - {name: Back office, kind: system, uses: [API]}
 components:
   - {name: Web, responsibility: The shop's pages, technology: React, features: [F-0, F-1, F-2, F-4], talks_to: [API], data: []}
   - {name: API, responsibility: Catalog, cart and orders, technology: Fastify, features: [F-0, F-1, F-2, F-3, F-5], talks_to: [Payments], data: [Order, Customer]}
   - {name: Payments, responsibility: Charges cards through the provider, technology: Stripe SDK, features: [F-3], talks_to: [], data: []}
 integrations:
   - {name: Stripe, direction: out, protocol: HTTPS, auth: API key in the secret store, owner: Finance}
+flows:
+  - {name: Browse the catalog, feature: F-1, steps: ["Customer -> Web: opens the catalog", "Web -> API: GET /products"]}
+  - {name: Add to cart, feature: F-2, steps: ["Customer -> Web: adds a product", "Web -> API: POST /cart/items"]}
+  - {name: Pay, feature: F-3, steps: ["Customer -> Web: pays", "Web -> API: POST /orders", "API -> Payments: charge", "Payments -> Stripe: create a payment intent"]}
+  - {name: Health check, feature: F-0, steps: ["Customer -> Web: opens /"]}
 data:
   - {entity: Order, owner: API, personal: false, retention: 10 years}
   - {entity: Customer, owner: API, personal: true, retention: Until the account is deleted}
@@ -21,7 +29,14 @@ observability:
 security:
   - {concern: Personal data of customers, control: "Encrypted at rest; access only through the API, with an audit log (RGPD)"}
   - {concern: Card data, control: Never stored; tokenised by Stripe}
-deployment: {environments: [dev, staging, production], hosting: Managed containers, ci: GitHub Actions}
+deployment:
+  environments: [dev, staging, production]
+  hosting: Managed containers
+  ci: GitHub Actions
+  resources:
+    - {name: App, kind: compute, service: Managed containers, runs: [Web, API, Payments], environments: [], exposure: public}
+    - {name: Database, kind: database, service: PostgreSQL 16, runs: [Order, Customer], environments: [], exposure: private}
+    - {name: Secrets, kind: secrets, service: The platform's secret store, runs: [], environments: [staging, production], exposure: private}
 decisions:
   - {title: One deployable app, choice: A modular monolith, alternatives: [Microservices], why: A team of three ships an MVP faster with one deployable}
 risks: [The payment provider's onboarding takes up to 2 weeks]

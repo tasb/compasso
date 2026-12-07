@@ -45,7 +45,7 @@ A person runs these, in a conversation. `/compasso:start` says where the product
 ideas, a document, tracker issues or a prototype
    ──► /compasso:discover   the product brief: problem, users, outcomes, what the MVP must prove, risks
    ──► /compasso:backlog    features of at most half a sprint, dependencies, rough hours, the MVP line
-   ──► /compasso:architect  the technical solution: stack, components, integrations, data, observability, decisions
+   ──► /compasso:architect  the technical solution: stack, components, integrations, data, infrastructure, observability, decisions, drawn as diagrams
    ──► /compasso:roadmap    features placed into sprints, MVP first; one goal per sprint
    ──► /compasso:plan       the first sprint split into one-day stories, pushed to the tracker
 ```
@@ -222,7 +222,7 @@ The plan, brief, backlog, architecture and roadmap each write a record under `.c
 | Path | Committed | What |
 |---|---|---|
 | `.compasso/project.yaml` | yes | The configuration |
-| `.compasso/product/` | yes | The brief, the prototype's screen inventory, the architecture |
+| `.compasso/product/` | yes | The brief, the prototype's screen inventory, the architecture and its diagrams (`architecture.md`, Mermaid: functional view, main flows, infrastructure) |
 | `.compasso/backlog.yaml`, `.compasso/roadmap.yaml` | yes | Features with the MVP line, and their placement into sprints |
 | `.compasso/plan.yaml` | yes | The first sprint's plan, pushed to the tracker |
 | `.compasso/records/` | yes | Decision records |
@@ -249,6 +249,7 @@ bin/version.sh                                         # warns when an older Com
 bin/prototype.sh crawl|inventory|check ...             # a prototype's screens, forms and flows
 bin/backlog-check.sh --repo .                          # the backlog: sizes, dependencies, the MVP line, screens covered
 bin/architecture-check.sh --repo .                     # the architecture: complete, every MVP feature served
+bin/diagrams.sh write|check --repo .                   # the architecture's diagrams, in .compasso/product/architecture.md
 bin/roadmap.sh propose|check|next --repo .             # features into sprints, MVP first
 bin/plan-check.sh --repo .                             # sizes, dependencies, capacity
 bin/present.sh --repo . --out O [--ui F]               # the solution presentation (HTML)

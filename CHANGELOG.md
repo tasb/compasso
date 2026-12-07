@@ -2,6 +2,16 @@
 
 Versions follow `version` in `.claude-plugin/plugin.json`. Claude Code updates an installed plugin only when this version changes, so every change users should receive ships in a new version.
 
+## 4.0.3 (2026-12-05)
+
+The architecture, drawn. Upgrade notes for the agent: [docs/releases/4.0.3.md](docs/releases/4.0.3.md).
+
+- **Diagrams from the architecture.** `bin/diagrams.sh` writes `.compasso/product/architecture.md` from `architecture.yaml`, in Mermaid, which GitHub and GitLab draw in the merge request: the functional view (who uses it, components, integrations, data), one sequence diagram per main flow, and the infrastructure per environment, with what the internet reaches. `diagrams.sh check` says whether it still matches.
+- **`architecture.yaml` gains `actors`, `flows` and `deployment.resources`.** `architecture-check.sh` refuses an architecture without them, a flow step that names an unknown part, and a component that runs on no resource; an MVP feature without a flow is a note.
+- **`/compasso:architect`** fills them, from the infrastructure code when there is some, and draws the diagrams before security's review and your approval. **Brownfield:** the architecture as it is becomes a step.
+- **They stay true:** a story that adds a component, an integration, a data store or infrastructure updates the architecture and its diagrams in the same merge request; the tech lead's plan job names the architecture in that story's paths.
+- **`/compasso:present`** shows the functional view, the flows and the infrastructure.
+
 ## 4.0.2 (2026-11-27)
 
 A deep security review on demand, for any repository. Upgrade notes for the agent: [docs/releases/4.0.2.md](docs/releases/4.0.2.md).

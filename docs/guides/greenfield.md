@@ -21,7 +21,8 @@
    *You decide:* the stack (proposed in one line with its reason), and where the **MVP line** goes: the smallest set of features that proves what the brief says.
    *You get:* `.compasso/backlog.yaml`, features on the tracker in no sprint (MVP ones labelled `mvp`), and a merge request.
 
-4. **`/compasso:architect`.** The technical solution for the backlog: components, integrations, data, observability, environments, and each decision with what was not chosen. Security reviews it.
+4. **`/compasso:architect`.** The technical solution for the backlog: who uses it, the main flows, components, integrations, data, infrastructure, observability, environments, and each decision with what was not chosen. Security reviews it.
+   *You get:* `.compasso/product/architecture.yaml` and its diagrams in `.compasso/product/architecture.md`: the functional view, one sequence diagram per main flow, and the infrastructure per environment, in Mermaid, drawn by GitHub and GitLab in the merge request. Every story that adds a component or infrastructure updates them.
    *You decide:* answers on load, hosting, integrations and sign-in, and approval.
 
 4b. **`/compasso:roadmap`.** Features are placed into sprints by dependency and capacity, MVP first. Work after the MVP line never delays it.

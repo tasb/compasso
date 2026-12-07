@@ -94,7 +94,7 @@ footer { color: var(--muted); font-size: 13px; padding: 24px 0; border-top: 1px 
     data: 'Data', entity: 'Entity', personal: 'Personal data', retention: 'Retention', deployment: 'Deployment',
     environments: 'Environments', hosting: 'Hosting', ci: 'CI', metrics: 'Metrics', dashboards: 'Dashboards',
     alerts: 'Alerts', condition: 'Condition', severity: 'Severity', logs: 'Logs', traces: 'Traces',
-    alternatives: 'Not chosen', screens: 'Screens', flows: 'Flows', forms: 'forms', concern: 'Concern', control: 'Control',
+    alternatives: 'Not chosen', screens: 'Screens', flows: 'Flows', actors: 'Who uses it', functionalView: 'Functional view', mainFlows: 'Main flows', infrastructure: 'Infrastructure', allEnvironments: 'Every environment', forms: 'forms', concern: 'Concern', control: 'Control',
     openInTracker: 'open', yes: 'yes', no: 'no', talksTo: 'talks to', serves: 'serves', features: 'features',
     as: 'As', iWant: 'I want', soThat: 'so that',
     missingBrief: 'No product brief yet: /compasso:discover writes it.',
@@ -232,13 +232,80 @@ footer { color: var(--muted); font-size: 13px; padding: 24px 0; border-top: 1px 
     });
     return el('div', { 'class': 'diagram' }, svg);
   }
+  function columns(cols, edges, aria) { // cols: [{title, items: [{id, name, sub, kind}]}]; edges: [[fromId, toId]]
+    var w = 220, h = 62, gx = 90, gy = 16, top = 40, ns = 'http://www.w3.org/2000/svg', pos = {};
+    var rows = Math.max.apply(null, cols.map(function (c) { return c.items.length; }).concat([1]));
+    var W = cols.length * w + (cols.length - 1) * gx + 40, H = top + rows * (h + gy) + 20;
+    function s(tag, at) { var e = document.createElementNS(ns, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
+    var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': aria });
+    var defs = s('defs', {}), mk = s('marker', { id: 'arr2', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+    mk.appendChild(s('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--muted)' })); defs.appendChild(mk); svg.appendChild(defs);
+    cols.forEach(function (c, ci) {
+      var x = 20 + ci * (w + gx), t = s('text', { x: x, y: 24, fill: 'var(--muted)', 'font-size': 13, 'font-weight': 700 }); t.textContent = c.title; svg.appendChild(t);
+      c.items.forEach(function (it, ri) { pos[it.id] = { x: x, y: top + ri * (h + gy), col: ci }; });
+    });
+    edges.forEach(function (e) {
+      var A = pos[e[0]], B = pos[e[1]]; if (!A || !B || A === B) return;
+      var x1, y1 = A.y + h / 2, x2, y2 = B.y + h / 2;
+      if (A.col < B.col) { x1 = A.x + w; x2 = B.x; } else if (A.col > B.col) { x1 = A.x; x2 = B.x + w; }
+      else { x1 = x2 = A.x + w / 2; y1 = A.y + (B.y > A.y ? h : 0); y2 = B.y + (B.y > A.y ? 0 : h); }
+      svg.appendChild(s('line', { x1: x1, y1: y1, x2: x2, y2: y2, stroke: 'var(--muted)', 'stroke-width': 1.5, 'marker-end': 'url(#arr2)' }));
+    });
+    cols.forEach(function (c) {
+      c.items.forEach(function (it) {
+        var P = pos[it.id], g = s('g', {}), store = it.kind === 'store', ext = it.kind === 'ext' || it.kind === 'actor';
+        g.appendChild(s('rect', { x: P.x, y: P.y, width: w, height: h, rx: store ? 22 : 10, fill: ext ? 'var(--surface)' : 'var(--accent-soft)', stroke: ext ? 'var(--muted)' : 'var(--accent)', 'stroke-dasharray': it.kind === 'ext' ? '5 4' : 'none' }));
+        var t1 = s('text', { x: P.x + 12, y: P.y + 26, fill: 'var(--ink)', 'font-weight': 700, 'font-size': 15 }); t1.textContent = it.name;
+        var sub = String(it.sub || ''), t2 = s('text', { x: P.x + 12, y: P.y + 46, fill: 'var(--muted)', 'font-size': 12 });
+        t2.textContent = sub.length > 32 ? sub.slice(0, 31) + '…' : sub;
+        var tip = s('title', {}); tip.textContent = it.name + (sub ? ' · ' + sub : '');
+        g.appendChild(tip); g.appendChild(t1); g.appendChild(t2); svg.appendChild(g);
+      });
+    });
+    return el('div', { 'class': 'diagram' }, svg);
+  }
+  function functional(a) {
+    var id = {}, edges = [];
+    (a.actors || []).forEach(function (x, i) { id[x.name] = 'a' + i; });
+    (a.components || []).forEach(function (x, i) { id[x.name] = 'c' + i; });
+    (a.integrations || []).forEach(function (x, i) { id[x.name] = 'i' + i; });
+    (a.actors || []).forEach(function (x) { (x.uses || []).forEach(function (u) { edges.push([id[x.name], id[u]]); }); });
+    (a.components || []).forEach(function (x) {
+      (x.talks_to || []).forEach(function (u) { edges.push([id[x.name], id[u]]); });
+      (x.data || []).forEach(function (d) { edges.push([id[x.name], 'd:' + d]); });
+    });
+    (a.flows || []).forEach(function (f) { (f.steps || []).forEach(function (st) {
+      var m = /^(.+?) -> (.+?): (.+)$/.exec(st); if (m && (/^i/.test(id[m[1]] || '') || /^i/.test(id[m[2]] || ''))) edges.push([id[m[1]], id[m[2]]]);
+    }); });
+    return columns([
+      { title: ui.actors, items: (a.actors || []).map(function (x) { return { id: id[x.name], name: x.name, sub: x.kind, kind: 'actor' }; }) },
+      { title: ui.components, items: (a.components || []).map(function (x) { return { id: id[x.name], name: x.name, sub: x.technology }; }) },
+      { title: ui.integrations + ' · ' + ui.data, items: (a.integrations || []).map(function (x) { return { id: id[x.name], name: x.name, sub: x.protocol, kind: 'ext' }; })
+          .concat((a.data || []).map(function (d) { return { id: 'd:' + d.entity, name: d.entity, sub: d.personal ? ui.personal : '', kind: 'store' }; })) }
+    ], edges, ui.functionalView);
+  }
+  function infrastructure(dep) {
+    var envs = (dep.environments || []).length ? dep.environments : [ui.allEnvironments], res = dep.resources || [];
+    return columns(envs.map(function (e, ei) {
+      return { title: e, items: res.filter(function (r) { return !(r.environments || []).length || r.environments.indexOf(e) >= 0; }).map(function (r, ri) {
+        return { id: ei + ':' + r.name, name: r.name, sub: [r.exposure, r.service || r.kind].filter(Boolean).join(' · '), kind: /^(database|storage|cache)$/.test(r.kind || '') ? 'store' : '' };
+      }) };
+    }), [], ui.infrastructure);
+  }
   if (a) {
     section('technical', null, ui.technical, [
       a.summary ? el('p', null, a.summary) : null,
-      el('h3', null, ui.stack),
+      (a.actors || []).length ? el('h3', null, ui.functionalView) : null,
+      (a.actors || []).length ? functional(a) : null,
+      (a.flows || []).length ? el('h3', { style: 'margin-top:20px' }, ui.mainFlows) : null,
+      (a.flows || []).length ? el('div', { 'class': 'grid' }, a.flows.map(function (f) {
+        return el('div', { 'class': 'card' }, [el('h3', null, f.name), f.feature ? el('p', { 'class': 'sub' }, f.feature + (byKey[f.feature] ? ' · ' + byKey[f.feature].title : '')) : null,
+          el('ol', null, (f.steps || []).map(function (st) { return el('li', null, st.replace(' -> ', ' → ')); }))]);
+      })) : null,
+      el('h3', { style: 'margin-top:20px' }, ui.stack),
       table([ui.layer, ui.choice, ui.why], (a.stack || []).map(function (s) { return [el('strong', null, s.layer), s.choice, s.why]; })),
       el('h3', { style: 'margin-top:20px' }, ui.components),
-      (a.components || []).length ? diagram(a.components) : null,
+      (a.components || []).length && !(a.actors || []).length ? diagram(a.components) : null,
       el('div', { 'class': 'grid' }, (a.components || []).map(function (c) {
         return el('div', { 'class': 'card' }, [el('h3', null, c.name), el('p', { 'class': 'sub' }, c.technology || ''), el('p', null, c.responsibility),
           (c.features || []).length ? el('div', { 'class': 'chips' }, c.features.map(function (k) { return el('span', { 'class': 'chip', title: (byKey[k] || {}).title || '' }, k + (byKey[k] ? ' · ' + byKey[k].title : '')); })) : null]);
@@ -248,7 +315,9 @@ footer { color: var(--muted); font-size: 13px; padding: 24px 0; border-top: 1px 
       (a.data || []).length ? el('h3', { style: 'margin-top:20px' }, ui.data) : null,
       (a.data || []).length ? table([ui.entity, ui.owner, ui.personal, ui.retention], a.data.map(function (d) { return [el('strong', null, d.entity), d.owner, d.personal ? el('span', { 'class': 'badge b-risk' }, ui.yes) : ui.no, d.retention]; })) : null,
       a.deployment ? el('h3', { style: 'margin-top:20px' }, ui.deployment) : null,
-      a.deployment ? table([ui.environments, ui.hosting, ui.ci], [[(a.deployment.environments || []).join(' → '), a.deployment.hosting, a.deployment.ci]]) : null
+      a.deployment ? table([ui.environments, ui.hosting, ui.ci], [[(a.deployment.environments || []).join(' → '), a.deployment.hosting, a.deployment.ci]]) : null,
+      a.deployment && (a.deployment.resources || []).length ? el('h3', { style: 'margin-top:20px' }, ui.infrastructure) : null,
+      a.deployment && (a.deployment.resources || []).length ? infrastructure(a.deployment) : null
     ]);
     var o = a.observability || {};
     section('observability', null, ui.observability, [

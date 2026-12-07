@@ -28,6 +28,16 @@ md:
   i_want: quero
   so_that: para que
 text:
+  arch_generated: "Gerado pelo Compasso (bin/diagrams.sh) a partir de architecture.yaml. Edite esse ficheiro e corra diagrams.sh write."
+  arch_title: Arquitetura
+  arch_functional: Vista funcional
+  arch_flows: Fluxos principais
+  arch_infra: Infraestrutura
+  arch_hosting: Alojamento
+  arch_ci: CI/CD
+  arch_internet: Internet
+  arch_all: Todos os ambientes
+  arch_personal: dados pessoais
   qa_title: "**Perguntas e respostas** · ronda {round} · respondido por @{user} no agente, {date}"
   security: Segurança
   approved: Aprovado
@@ -256,6 +266,11 @@ ui:
     functional: Solução funcional
     prototype: Protótipo
     technical: Solução técnica
+    actors: Quem a usa
+    functionalView: Vista funcional
+    mainFlows: Fluxos principais
+    infrastructure: Infraestrutura
+    allEnvironments: Todos os ambientes
     observability: Observabilidade
     security: Segurança
     decisions: Decisões
