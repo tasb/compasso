@@ -150,6 +150,18 @@ run_() { "$ROOT/bin/run.sh" "$@" --repo "$REPO"; }
   [ "$(tail -1 "$RUNNER/events.jsonl" | jq -r .job)" = red-main ]
 }
 
+@test "a merge request that conflicts is sent back by the runner itself, without a model and without a review" {
+  issues "[$(story 5 in-review dev::ana)]"
+  echo '[{"iid":30,"source_branch":"story/5-x","draft":false,"labels":[],"description":"","sha":"h","web_url":"u","author":{"username":"a"},"has_conflicts":true}]' > "$FAKE_GL/mr-query.json"
+  echo '{"iid":30,"head_pipeline":null,"has_conflicts":true,"target_branch":"main","web_url":"u"}' > "$FAKE_GL/mr-30.json"
+  as lead
+  run run_ lead
+  [ "$status" -eq 0 ]
+  [ ! -s "$FAKE_CLAUDE_LOG" ]
+  grep -q 'PUT projects/acme%2Fapp/merge_requests/30 add_labels=compasso::rework' "$FAKE_GL/calls.log"
+  [ "$(tail -1 "$RUNNER/events.jsonl" | jq -c '{job, result}')" = '{"job":"rebase","result":"done"}' ]
+}
+
 @test "harden: the lead maps the code into slices, audits one slice per run, then goes on with the rest" {
   cfg_set '.stage = "harden"'
   issues '[]'

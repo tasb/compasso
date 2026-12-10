@@ -11,7 +11,9 @@
 # The next story or feature: bugs first, the most severe first; then the earliest sprint (its milestone's due date;
 # none comes last); then the oldest.
 #   lead: unblock (a question answered; the runner does it without a model) > red-main (no fix open, or the fix
-#         failed: mrs; none while a person is asked) > review (every green merge request but the fix, one job)
+#         failed: mrs; none while a person is asked) > rebase (every merge request that conflicts with its target, back
+#         to its developer; the runner does it without a model) > review (every green merge request but the fix and those
+#         that conflict, one job)
 #         > in harden: audit (map the code into slices, once) > in harden and production: drain (the after-MVP list
 #         into stories) > in harden: audit (the next slice not audited; drained as it goes, so the fixes start early)
 #         > deliver (a feature being built with no open story of it, main green) > assign (devs: the developers
@@ -42,7 +44,8 @@ def lead_job:
   | ($s.issues | map(select(.kind == "ask") | .ask_for)) as $asked
   | ($s.issues | map(select(.needs_human and work and (.iid as $i | $asked | index($i) | not)) | .iid) | sort) as $answered
   | ($s.issues | map(select(.needs_human) | .iid)) as $waiting
-  | ($s.mrs | map(select(.pipeline == "success" and (.draft | not) and (.rework | not) and (.labels | index("compasso::fix-main") | not)
+  | ($s.mrs | map(select(.conflicts and (.draft | not) and (.rework | not)))) as $conflicting
+  | ($s.mrs | map(select(.pipeline == "success" and (.draft | not) and (.rework | not) and (.conflicts | not) and (.labels | index("compasso::fix-main") | not)
                          and (.story as $i | $waiting | index($i) | not)))) as $green
   | ($ARGS.named.devs | map(. as $d | {dev: $d, ready: ($s.issues | map(select(ready and .dev == $d)) | length)})
      | map(select(.ready < $ARGS.named.queue)) | sort_by(.ready) | map(.dev)) as $short
@@ -50,6 +53,7 @@ def lead_job:
   | [ (if ($answered | length) > 0 then job("unblock"; $answered) else empty end),
       (if $s.main.pipeline == "failed" and ($fixes | all(.pipeline == "failed")) and ($red_asked | not)
        then job("red-main"; []; {mrs: ($fixes | map(.iid))}; [$s.main.sha]) else empty end),
+      (if ($conflicting | length) > 0 then job("rebase"; $conflicting | map(.story) | map(select(. != null)); {mrs: ($conflicting | map(.iid))}; $conflicting | map(.iid)) else empty end),
       (if ($green | length) > 0 then job("review"; $green | map(.story); {mrs: ($green | map(.iid))}; $green | map(.iid)) else empty end),
       (if $ARGS.named.stage == "harden" and ($ARGS.named.audit.mapped | not) then {job: "audit", iids: [], key: "audit"} else empty end),
       (if $ARGS.named.stage == "harden" or $ARGS.named.stage == "production" then ($s.issues | map(select(.kind == "later")) | sort_by(.iid)[] | job("drain"; [.iid])) else empty end),

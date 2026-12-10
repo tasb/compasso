@@ -626,18 +626,24 @@ human_ask() { # GitLab's: one open issue per (key, story), assigned to people.as
 }
 
 snapshot() { # GitLab's shape in four reads: a commit's workflow runs are its pipeline; main is the newest
-  # default-branch commit whose push runs all finished (bin/snapshot.jq)
-  local repo issues prs runs parsed
+  # default-branch commit whose push runs all finished (bin/snapshot.jq). A pull request with no run, not a draft and not
+  # in rework costs one more read: the list has no mergeable_state, and GitHub runs no pull_request workflow for one
+  # that conflicts. Only "dirty" is a conflict; "unknown" (GitHub still computing it, just after a push) is not, yet.
+  local repo issues prs runs parsed n dirty='[]'
   repo="$(api "repos/$R")" || { echo "github: cannot read $R" >&2; return 1; }
   issues="$(api --paginate "repos/$R/issues?state=open&per_page=100")" && issues="$(jq -s 'add // [] | map(select(.pull_request == null))' <<<"$issues")" ||
     { echo "github: cannot read the open work items" >&2; return 1; }
   prs="$(api --paginate "repos/$R/pulls?state=open&per_page=100")" && prs="$(jq -s 'add // []' <<<"$prs")" ||
     { echo "github: cannot read the open pull requests" >&2; return 1; }
   runs="$(api "repos/$R/actions/runs?per_page=100")" || { echo "github: cannot read the workflow runs" >&2; return 1; }
+  for n in $(jq -r --argjson runs "$runs" '[$runs.workflow_runs[]?.head_sha] as $ran
+      | .[] | select((.draft | not) and (.labels | map(.name) | index("compasso::rework") | not) and (.head.sha as $s | $ran | index($s) | not)) | .number' <<<"$prs"); do
+    [ "$(api "repos/$R/pulls/$n" --jq .mergeable_state)" = dirty ] && dirty="$(jq -c --argjson n "$n" '. + [$n]' <<<"$dirty")"
+  done
   parsed="$(jq '.[] | .body // ""' <<<"$issues" | jq -c --argjson N "$NAMES" -f "$BIN/parse.jq" | jq -s .)" || return 1
   jq -n -L "$BIN" --arg main "$(jq -r '.default_branch // "main"' <<<"$repo")" \
     --slurpfile issues <(printf '%s' "$issues") --slurpfile parsed <(printf '%s' "$parsed") \
-    --slurpfile prs <(printf '%s' "$prs") --slurpfile runs <(printf '%s' "$runs") '
+    --slurpfile prs <(printf '%s' "$prs") --slurpfile runs <(printf '%s' "$runs") --argjson dirty "$dirty" '
     include "snapshot";
     def state: if any(.[]; .status != "completed") then "running"
       elif any(.[]; .conclusion | IN("failure", "cancelled", "timed_out", "action_required", "startup_failure")) then "failed"
@@ -649,7 +655,7 @@ snapshot() { # GitLab's shape in four reads: a commit's workflow runs are its pi
           sprint: ($i.milestone | if . then {title, due: (.due_on // null | if . then .[0:10] else null end)} else null end)});
         $prs[0] | map(.head.sha as $sha | {iid: .number, title, web_url: .html_url, draft: (.draft // false),
           labels: (.labels | map(.name)), branch: .head.ref, description: (.body // ""), author: .user.login,
-          pipeline: ([$r[] | select(.head_sha == $sha)] | if length == 0 then "none" else state end)});
+          pipeline: ([$r[] | select(.head_sha == $sha)] | if length == 0 then "none" else state end), conflicts: (.number as $n | $dirty | index($n) != null)});
         [$r[] | select(.head_branch == $main and .event == "push")] as $m
         | ([$m[].head_sha] | reduce .[] as $s ([]; if index($s) then . else . + [$s] end)) as $shas
         | [$shas[] as $s | [$m[] | select(.head_sha == $s)] | select(all(.[]; .status == "completed")) | {pipeline: state, sha: $s}

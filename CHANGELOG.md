@@ -2,6 +2,15 @@
 
 Versions follow `version` in `.claude-plugin/plugin.json`. Claude Code updates an installed plugin only when this version changes, so every change users should receive ships in a new version.
 
+## 4.0.4 (2026-12-08)
+
+A conflicting pull request no longer stalls the team. Upgrade notes for the agent: [docs/releases/4.0.4.md](docs/releases/4.0.4.md).
+
+- **The tech lead's new `rebase` job** (shell, no model, not a review round): every open merge request that conflicts with its target goes back to its developer with the rebase note and `compasso::rework`, before any review. On GitHub a pull request opened with conflicts gets no `pull_request` workflow, so it never had a pipeline, never reached the review that used to catch the conflict, and held every story that depended on it.
+- **The snapshot knows about conflicts:** GitLab's `has_conflicts`; on GitHub one more read per pull request with no run (`mergeable_state` `dirty` only; `unknown`, just after a push, waits for the next run). A conflicting merge request is no longer reviewed.
+- **`bin/lead.sh rebase --mr N [--mr M ...]`** does it by hand too; it never merges.
+- **`/compasso:status`** shows a conflict beside the pipeline.
+
 ## 4.0.3 (2026-12-05)
 
 The architecture, drawn. Upgrade notes for the agent: [docs/releases/4.0.3.md](docs/releases/4.0.3.md).

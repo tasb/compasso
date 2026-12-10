@@ -259,13 +259,14 @@ Each agent's machine has one crontab line, printed by `bin/cron.sh --repo R`:
 **Tech lead** (`lead`), first match wins:
 1. **unblock** (shell): stories with `needs::human` whose question is closed lose the label (`tracker.sh human-done`);
 2. **red-main** (shell): the default branch's last pipeline failed and no fix is open (or the fix failed): `lead.sh red-main` (section 10);
-3. **review**: every open merge request with a green pipeline, not a draft, not sent back, and not holding a story that waits for a person; one job for all of them;
-4. **audit** (`harden`): map the code into slices, once per machine (`bin/audit.sh`);
-5. **drain** (`harden`, `production`): an open after-MVP list;
-6. **audit** (`harden`): the next slice not audited;
-7. **deliver**: a `compasso::building` feature with no open story or bug, while the default branch is green;
-8. **assign** (shell): a ready story or bug with no developer and not `owner::human`, to the developer with the fewest ready ones, while one has fewer than `team.queue.min`;
-9. **plan**: when a developer is short and nothing is left to assign, the next `compasso::new` feature.
+3. **rebase** (shell): every open merge request that conflicts with its target, not a draft and not sent back: `lead.sh rebase` comments and labels it `compasso::rework`, which is not a review round. GitHub runs no `pull_request` workflow for a conflicting pull request, so without this it would never reach a review; the GitHub snapshot asks each pull request with no run whether it conflicts (`mergeable_state` `dirty`; `unknown`, still being computed, is not a conflict yet);
+4. **review**: every open merge request with a green pipeline, not a draft, not sent back, not conflicting, and not holding a story that waits for a person; one job for all of them;
+5. **audit** (`harden`): map the code into slices, once per machine (`bin/audit.sh`);
+6. **drain** (`harden`, `production`): an open after-MVP list;
+7. **audit** (`harden`): the next slice not audited;
+8. **deliver**: a `compasso::building` feature with no open story or bug, while the default branch is green;
+9. **assign** (shell): a ready story or bug with no developer and not `owner::human`, to the developer with the fewest ready ones, while one has fewer than `team.queue.min`;
+10. **plan**: when a developer is short and nothing is left to assign, the next `compasso::new` feature.
 
 **Order of work.** Bugs first, by `severity::` (blocker, major, minor; none counts as minor); then the earliest sprint (its milestone's due date; none last); then the oldest. A story is **ready** when it is not started (`compasso::backlog` or no state), nothing open blocks it, and it is not waiting for a person.
 

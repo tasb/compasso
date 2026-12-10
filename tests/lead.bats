@@ -45,6 +45,22 @@ lead() { "$ROOT/bin/lead.sh" "$1" --repo "$REPO" "${@:2}"; }
   ! grep -q 'compasso:rework -->' "$FAKE_GL/notes/mr-30.json" || false
 }
 
+@test "rebase: each merge request that conflicts goes back to rebase; one that no longer does is left alone, and nothing merges" {
+  mr 30 none true; mr 31 none false
+  run lead rebase --mr 30 --mr 31
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"!30 conflicts with main - sent back to rebase"* ]] || false
+  [[ "$output" == *"!31 does not conflict now - left as it is"* ]] || false
+  grep -q 'PUT projects/acme%2Fapp/merge_requests/30 add_labels=compasso::rework' "$FAKE_GL/calls.log"
+  ! grep -q 'merge_requests/31 add_labels' "$FAKE_GL/calls.log" || false
+  ! grep -q '/merge ' "$FAKE_GL/calls.log" || false
+  jq -r '.[0].body' "$FAKE_GL/notes/mr-30.json" | grep -q '^!30 conflicts with main: rebase it onto main'
+  [ ! -f "$FAKE_GL/notes/mr-31.json" ]
+  rm "$FAKE_GL/mr-31.json"
+  run lead rebase --mr 31
+  [ "$status" -eq 1 ]
+}
+
 @test "rework: the first time the blockers go back to the developer, with the rework label" {
   printf '1. Acceptance 2 is not met: the filter ignores case.\n' > "$BATS_TEST_TMPDIR/b.md"
   run lead rework --mr 30 --story 5 --body-file "$BATS_TEST_TMPDIR/b.md"

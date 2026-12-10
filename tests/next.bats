@@ -95,6 +95,16 @@ later() { jq -nc --argjson i "$1" '{iid: $i, title: "After the MVP", kind: "late
   [ "$(next lead "" "$s")" = '{"job":"review","iids":[5,1],"mrs":[30,35],"key":"review:30,35"}' ]
 }
 
+@test "lead: a merge request that conflicts goes back to rebase before any review, and is never reviewed; a draft or one in rework waits" {
+  c() { mr "$@" | jq -c '.conflicts = true'; }
+  s="$(snap success "$(story 5 in-review ana)" "$(story 6 in-review rui)" "$(story 7 in-review ana)" "$(story 8 in-review rui)" \
+    "$(mr 30 5 success)" "$(c 31 6 none)" "$(c 32 7 success)" "$(c 33 8 none false true)" "$(c 34 8 none true)")"
+  [ "$(next lead "" "$s")" = '{"job":"rebase","iids":[6,7],"mrs":[31,32],"key":"rebase:31,32"}' ]
+  [ "$(next lead "" "$s" '["rebase:31,32"]')" = '{"job":"review","iids":[5],"mrs":[30],"key":"review:30"}' ]
+  s="$(snap failed "$(story 6 in-review rui)" "$(c 31 6 none)")"
+  [ "$(next lead "" "$s" | jq -r .job)" = red-main ]
+}
+
 @test "lead: assigns when a developer has fewer ready stories than the queue and an unassigned one is ready" {
   s="$(snap success "$(story 5 backlog ana)" "$(story 6 backlog ana)" "$(story 7 backlog rui)" "$(story 8 backlog rui)" "$(story 9 backlog "")")"
   [ "$(next lead "" "$s")" = '{"job":null}' ]

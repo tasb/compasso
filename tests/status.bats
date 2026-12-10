@@ -31,6 +31,12 @@ st() { "$ROOT/bin/status.sh" --repo "$REPO" "$@"; }
   [[ "$output" == *"#11 blocked by #10"* ]] || false
 }
 
+@test "a merge request that conflicts says so, beside its pipeline" {
+  jq '.[0].has_conflicts = true | .[0].sha = "none-yet"' "$F/gl-mrs.json" | fixture api --hostname gitlab.com --paginate 'projects/acme%2Fapp/merge_requests?state=opened&per_page=100'
+  run st
+  [[ "$output" == *"!7 #13 conflicts with its target, pipeline none"* ]] || false
+}
+
 @test "the job bin/run.sh would start next, for the tech lead and each developer" {
   run st --json
   [ "$status" -eq 0 ]

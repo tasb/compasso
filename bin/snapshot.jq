@@ -2,12 +2,13 @@
 # snapshot(issues; mrs; main), where each issue is {iid, title, web_url, labels, description, deps, type}
 #   (type: GitLab's issue_type, task for a story; null on GitHub)
 #   (and feature: the story's feature number, from its Feature line, or null; sprint: {title, due} of its milestone, or null)
-# and each merge request {iid, title, web_url, draft, labels, branch, description, author, pipeline}:
+# and each merge request {iid, title, web_url, draft, labels, branch, description, author, pipeline, conflicts}:
 #   issues: [{iid, title, web_url, labels, kind: story|bug|feature|ask|later|other, state, dev, feature, sprint, needs_human, blocked_by, ask_for, ask_key}]
 #           state is the compasso:: label without its prefix; blocked_by keeps only dependencies still open;
 #           later is the after-MVP list (bin/lead.sh later); an ask is a needs::human issue a Compasso agent opened, ask_for the story it holds back and
 #           ask_key its key (bin/run.sh: a stuck job stays skipped while its stuck-<key> question is open)
-#   mrs:    [{iid, title, web_url, labels, story, branch, draft, rework, author, pipeline: success|failed|running|...|none}]
+#   mrs:    [{iid, title, web_url, labels, story, branch, draft, rework, author, pipeline: success|failed|running|...|none, conflicts}]
+#           conflicts: it conflicts with its target, as far as the tracker knows (on GitHub, asked only of a pull request with no run)
 #   main:   {pipeline: success|failed|none, sha}: the default branch's last finished pipeline
 
 def ask_marker: (.description | capture("<!-- compasso:ask story=(?<s>[0-9]*)")? | .s) // null;
@@ -38,7 +39,7 @@ def snapshot($issues; $mrs; $main):
         ask_key: ask_key
       })),
       mrs: ($mrs | map({
-        iid, title, web_url, labels, branch, draft, author, pipeline,
+        iid, title, web_url, labels, branch, draft, author, pipeline, conflicts: (.conflicts == true),
         story: ((.branch | capture("^(story|bug|fix)/(?<n>[0-9]+)")? | .n | tonumber)
                 // (.description | capture("(?i)(closes|fixes|resolves) #(?<n>[0-9]+)")? | .n | tonumber) // null),
         rework: (.labels | index("compasso::rework") != null)

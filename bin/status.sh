@@ -49,7 +49,7 @@ out="$(jq -n -c --argjson s "$snap" --arg err "$err" --arg stage "$(cfg '.stage 
   + if $s == null then {tracker: $err} else {
       main: $s.main.pipeline,
       asks: [$s.issues[] | select(.kind == "ask") | {iid, title, web_url, for: .ask_for}],
-      mrs: [$s.mrs[] | {iid, story, draft, rework, pipeline}],
+      mrs: [$s.mrs[] | {iid, story, draft, rework, pipeline, conflicts}],
       work: [$s.issues[] | select(.kind == "story" or .kind == "bug") | {iid, title, kind, state, dev, needs_human, blocked_by}],
       later: ([$s.issues[] | select(.kind == "later") | .iid][0] // null),
       next: $next
@@ -64,7 +64,7 @@ jq -r '
     "Waiting for a person: \(if (.asks | length) == 0 then "nothing" else "" end)",
     (.asks[] | "  #\(.iid) \(.title)\(if .for then " (holds #\(.for))" else "" end) \(.web_url)"),
     "Merge requests: \(if (.mrs | length) == 0 then "none" else "" end)",
-    (.mrs[] | "  !\(.iid) #\(.story // "?") \(if .draft then "draft" elif .rework then "sent back for rework" elif .pipeline == "failed" then "pipeline failed" elif .pipeline == "success" then "green, waits for review" else "pipeline \(.pipeline)" end)"),
+    (.mrs[] | "  !\(.iid) #\(.story // "?") \(if .draft then "draft" elif .rework then "sent back for rework" elif .conflicts then "conflicts with its target, pipeline \(.pipeline)" elif .pipeline == "failed" then "pipeline failed" elif .pipeline == "success" then "green, waits for review" else "pipeline \(.pipeline)" end)"),
     "Stories and bugs: \(if (.work | length) == 0 then "none open" else "" end)",
     (.work | group_by(.dev // "") | .[] | "  \(.[0].dev // "nobody"): " + (map("#\(.iid) \(if .needs_human then "waits for a person" elif (.blocked_by | length) > 0 then "blocked by \(.blocked_by | map("#\(.)") | join(" "))" else .state // "new" end)") | join(", "))),
     (if .later then "After-MVP list: #\(.later)" else empty end),

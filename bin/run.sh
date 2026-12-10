@@ -8,8 +8,9 @@
 # merged there - the stage, run.* - reaches this run; a checkout with uncommitted changes stays where it is.
 # It reads the tracker (tracker.sh snapshot) and picks the role's next job (bin/next.jq). With no job
 # it records an idle run and exits: no model starts. An answered question is unblocked here, without a
-# model; so are a red main (bin/lead.sh red-main reverts what broke it) and an assignment (to the developer with the
-# fewest ready stories). Any other job runs as one headless session - /compasso:lead or /compasso:build with the job -
+# model; so are a red main (bin/lead.sh red-main reverts what broke it), a merge request that conflicts with its target
+# (bin/lead.sh rebase sends it back to its developer) and an assignment (to the developer with the fewest ready stories).
+# Any other job runs as one headless session - /compasso:lead or /compasso:build with the job -
 # for at most run.job_minutes, without permission prompts; Compasso's hooks still guard every tool call.
 # In production only allowed tools run: the repo's commands, git, the tracker CLI, Compasso's scripts, its agents and
 # run.allow (Claude: dontAsk; Codex: the workspace-write sandbox, with the network).
@@ -124,12 +125,13 @@ if [ "$kind" = unblock ]; then
 fi
 
 skill=build; [ "$ROLE" = lead ] && skill=lead
-case "$kind" in red-main|assign) skill="" ;; esac   # mechanical: the shell does them, no model
+case "$kind" in red-main|rebase|assign) skill="" ;; esac   # mechanical: the shell does them, no model
 log="$DIR/logs/$(date -u +%Y%m%dT%H%M%SZ)-$ROLE${NAME:+-$NAME}-$(printf '%s' "$key" | tr -c 'A-Za-z0-9' '-').log"
 secs="${COMPASSO_JOB_SECONDS:-$(( $(cfg '.run.job_minutes // 60') * 60 ))}"
 if [ -z "$skill" ]; then
   case "$kind" in
     red-main) set -- "$BIN/lead.sh" red-main --repo "$REPO" $(jq -r '.mrs[0] // empty | "--failed-fix \(.)"' <<<"$job") ;;
+    rebase) set -- "$BIN/lead.sh" rebase --repo "$REPO" $(jq -r '.mrs[] | "--mr \(.)"' <<<"$job") ;;
     assign) set -- "$BIN/tracker.sh" assign --repo "$REPO" --iid "$(jq -r '.iids[0]' <<<"$job")" --name "$(jq -r '.devs[0]' <<<"$job")" ;;
   esac
 elif [ "$(cfg .stage)" = production ]; then   # no prompts, but only what is allowed runs

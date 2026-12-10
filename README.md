@@ -63,9 +63,9 @@ Each agent's machine has one crontab line, printed by `bin/cron.sh` at setup. Cr
 | Agent | Jobs, first match wins |
 |---|---|
 | Developer (`/compasso:build`) | **rework** its merge request (sent back, or its pipeline failed) · **build** a story it started · **build** its next ready story: bugs first, the most severe first, then the earliest sprint |
-| Tech lead | **unblock** a story whose question a person closed · **red-main**: revert what turned the default branch red · **review** every green merge request · **audit** the whole code, slice by slice (harden) · **drain** the after-MVP list into stories (harden, production) · **deliver** a feature whose stories are all merged · **assign** a story to the developer with the fewest ready ones · **plan** the next feature into stories |
+| Tech lead | **unblock** a story whose question a person closed · **red-main**: revert what turned the default branch red · **rebase**: send a merge request that conflicts back to its developer · **review** every green merge request · **audit** the whole code, slice by slice (harden) · **drain** the after-MVP list into stories (harden, production) · **deliver** a feature whose stories are all merged · **assign** a story to the developer with the fewest ready ones · **plan** the next feature into stories |
 
-Unblock, red-main and assign are done by the shell, without a model. The rest run as one headless session (`/compasso:lead` or `/compasso:build` with the job) for at most `run.job_minutes`. A job that fails or makes no progress `run.failures` times in a row is skipped, and a person is asked about it; once they close the question, it starts over.
+Unblock, red-main, rebase and assign are done by the shell, without a model. The rest run as one headless session (`/compasso:lead` or `/compasso:build` with the job) for at most `run.job_minutes`. A job that fails or makes no progress `run.failures` times in a row is skipped, and a person is asked about it; once they close the question, it starts over.
 
 The tech lead is told to aim for pace: close merge requests, stories and features. It decides everything except scope, cost and secrets. Sprints stay: a story keeps its sprint, and the tech lead may start a later sprint's stories before the current one ends.
 
@@ -241,7 +241,7 @@ bin/tracker.sh <command> --repo .                      # the tracker adapter (--
 bin/persona.sh show|set|gate|account|env --repo .      # this checkout's persona and tracker account
 bin/run.sh lead|dev [--name N] --repo .                # one runner tick (what cron starts)
 bin/cron.sh --repo .                                   # this checkout's crontab line; installs ~/.compasso/bin/compasso-run
-bin/lead.sh merge|rework|later|hardening|story|deliver|red-main --repo .   # the tech lead's actions
+bin/lead.sh merge|rebase|rework|later|hardening|story|deliver|red-main --repo .   # the tech lead's actions
 bin/human.sh ask --repo . --key K --title T --from F   # a needs::human question
 bin/status.sh --repo . [--json]                        # where the project stands (read-only)
 bin/start.sh --repo .                                  # where the product stands, and the next step

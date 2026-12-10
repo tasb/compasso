@@ -3,6 +3,10 @@
 #
 #   lead.sh merge    --repo R --mr N                     merge when its pipeline succeeds. A conflict sends it back to
 #                                                        rebase, which is not a review round; a failed pipeline is refused.
+#   lead.sh rebase   --repo R --mr N [--mr M ...]         send each merge request that conflicts with its target back to rebase,
+#                                                        as merge does, and merge nothing. GitHub runs no pull_request workflow
+#                                                        for a conflicting pull request, so it would never reach a review.
+#                                                        bin/run.sh runs it, without a model.
 #   lead.sh rework   --repo R --mr N --story S --body-file F   send it back with F, the blockers. One round: blockers found
 #                                                        again after a rework go to a person instead (bin/human.sh), and S waits.
 #   lead.sh later    --repo R --body-file F              add F to the after-MVP list: what the review saw that is not a blocker
@@ -26,11 +30,11 @@ case "${1:-}" in -h|--help) sed -n '2,/^set -u/s/^# \{0,1\}//p' "$0"; exit 0 ;; 
 
 BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CMD="${1:-}"; shift || true
-REPO="." MR="" STORY="" BODY="" FEATURE="" TITLE="" FROM="" FIX=""
+REPO="." MR="" MRS="" STORY="" BODY="" FEATURE="" TITLE="" FROM="" FIX=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="$2"; shift 2 ;;
-    --mr) MR="$2"; shift 2 ;;
+    --mr) MR="$2"; MRS="$MRS $2"; shift 2 ;;
     --story) STORY="$2"; shift 2 ;;
     --body-file) BODY="$2"; shift 2 ;;
     --feature) FEATURE="$2"; shift 2 ;;
@@ -52,17 +56,30 @@ say() { # key [vars-json]: a text in the project's language
   jq -rn -L "$BIN" --argjson L "$LOC" --arg k "$1" --argjson v "$v" 'include "i18n"; tf($k; $v)'
 }
 
+conflict() { # mr: 0 when it conflicts with its target, and it was sent back to rebase; 1 when it does not; 2 on a failure
+  local c branch
+  c="$(trk mr-checks --mr "$1")" || return 2
+  [ "$(jq -r .conflicts <<<"$c")" = true ] || return 1
+  branch="$(trk mr-info --mr "$1" | jq -r .target_branch)" || return 2
+  say rework_conflict "$(jq -cn --arg mr "$1" --arg branch "$branch" '$ARGS.named')" > "$TMP/c.md"
+  trk comment --mr "$1" --body-file "$TMP/c.md" >/dev/null && trk mr-label --mr "$1" --add compasso::rework >/dev/null || return 2
+  echo "lead: !$1 conflicts with $branch - sent back to rebase"
+}
+
 case "$CMD" in
   merge)
     need MR
-    c="$(trk mr-checks --mr "$MR")" || exit 1
-    if [ "$(jq -r .conflicts <<<"$c")" = true ]; then
-      branch="$(trk mr-info --mr "$MR" | jq -r .target_branch)" || exit 1
-      say rework_conflict "$(jq -cn --arg mr "$MR" --arg branch "$branch" '$ARGS.named')" > "$TMP/c.md"
-      trk comment --mr "$MR" --body-file "$TMP/c.md" >/dev/null && trk mr-label --mr "$MR" --add compasso::rework >/dev/null || exit 1
-      echo "lead: !$MR conflicts with $branch - sent back to rebase"; exit 0
-    fi
+    conflict "$MR"; rc=$?
+    [ "$rc" -eq 0 ] && exit 0; [ "$rc" -eq 2 ] && exit 1
     trk mr-merge --mr "$MR" ;;   # refuses a failed pipeline
+
+  rebase)
+    need MR
+    for m in $MRS; do
+      conflict "$m"; rc=$?
+      [ "$rc" -eq 2 ] && exit 1
+      [ "$rc" -eq 1 ] && echo "lead: !$m does not conflict now - left as it is"
+    done; exit 0 ;;
 
   rework)
     need MR STORY BODY
@@ -140,5 +157,5 @@ case "$CMD" in
     done
     echo "lead: $short reverted in !$new, which merges when its pipeline succeeds" ;;
 
-  *) echo "usage: lead.sh merge|rework|later|hardening|story|deliver|red-main --repo R ... (lead.sh --help)" >&2; exit 1 ;;
+  *) echo "usage: lead.sh merge|rebase|rework|later|hardening|story|deliver|red-main --repo R ... (lead.sh --help)" >&2; exit 1 ;;
 esac

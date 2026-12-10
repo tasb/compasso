@@ -582,7 +582,7 @@ snapshot() { # four reads; bin/snapshot.jq shapes them the same way for both tra
           labels: $i.labels, description: ($i.description // ""), deps: (.[1].depends_on + .[1].blocked_by), feature: .[1].feature,
           sprint: ($i.milestone | if . then {title, due: .due_date} else null end), type: $i.issue_type});
         $mrs[0] | map(. as $m | {iid, title, web_url, draft, labels, branch: .source_branch, description: (.description // ""),
-          author: .author.username, pipeline: ([$p[] | select(.sha == $m.sha)][0].status // "none")});
+          author: .author.username, pipeline: ([$p[] | select(.sha == $m.sha)][0].status // "none"), conflicts: (.has_conflicts == true)});
         [$p[] | select(.ref == $main and (.status == "success" or .status == "failed"))][0] | {pipeline: (.status // "none"), sha})'
 }
 

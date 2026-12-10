@@ -38,6 +38,11 @@ snap() { "$ROOT/bin/tracker.sh" snapshot --repo "$REPO"; }
     '[{"iid":7,"story":13,"draft":false,"rework":false,"pipeline":"success"},{"iid":8,"story":12,"draft":false,"rework":true,"pipeline":"running"},{"iid":9,"story":null,"draft":true,"rework":false,"pipeline":"none"}]' ]
 }
 
+@test "gitlab snapshot: a merge request that conflicts with its target says so" {
+  jq '.[1].has_conflicts = true' "$F/gl-mrs.json" | fixture api --hostname gitlab.com --paginate 'projects/acme%2Fapp/merge_requests?state=opened&per_page=100'
+  [ "$(snap | jq -c '.mrs | map(.conflicts)')" = '[false,true,false]' ]
+}
+
 @test "gitlab snapshot: main's last finished pipeline, never a running one" {
   run snap
   [ "$(jq -c .main <<<"$output")" = '{"pipeline":"failed","sha":"m2"}' ]
@@ -81,6 +86,21 @@ github_world() {
     '[{"iid":7,"story":13,"branch":"fix/login","draft":false,"rework":false,"pipeline":"success","author":"agent-rui"},{"iid":8,"story":12,"branch":"story/12-search","draft":false,"rework":true,"pipeline":"running","author":"agent-rui"}]' ]
   [ "$(jq -c .main <<<"$output")" = '{"pipeline":"failed","sha":"m2"}' ]
   [ "$(grep -c . "$GH_STUB_DIR/calls.log")" -eq 4 ]
+}
+
+@test "github snapshot: a pull request with no run is asked whether it conflicts - GitHub runs nothing for one that does; unknown is not yet a conflict" {
+  github_world
+  jq '. + [{"number":9,"title":"Story 14","html_url":"u9","draft":false,"labels":[],"head":{"ref":"story/14-x","sha":"ddd"},"body":"","user":{"login":"agent-ana"}},
+           {"number":10,"title":"Story 15","html_url":"u10","draft":true,"labels":[],"head":{"ref":"story/15-x","sha":"eee"},"body":"","user":{"login":"agent-ana"}}]' "$F/gh-pulls.json" |
+    ghfix api --hostname github.com --paginate 'repos/acme/app/pulls?state=open&per_page=100'
+  echo dirty | ghfix api --hostname github.com repos/acme/app/pulls/9 --jq .mergeable_state
+  run snap
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '.mrs | map({iid, pipeline, conflicts})' <<<"$output")" = \
+    '[{"iid":7,"pipeline":"success","conflicts":false},{"iid":8,"pipeline":"running","conflicts":false},{"iid":9,"pipeline":"none","conflicts":true},{"iid":10,"pipeline":"none","conflicts":false}]' ]
+  [ "$(grep -c . "$GH_STUB_DIR/calls.log")" -eq 5 ]
+  echo unknown | ghfix api --hostname github.com repos/acme/app/pulls/9 --jq .mergeable_state
+  [ "$(snap | jq -c '.mrs | map(.conflicts)')" = '[false,false,false,false]' ]
 }
 
 @test "github snapshot: main is the newest commit whose push runs all finished" {
