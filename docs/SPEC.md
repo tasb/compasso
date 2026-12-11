@@ -235,6 +235,7 @@ A role is a subagent a session dispatches. Each is defined once in `roles/<role>
 Each agent's machine has one crontab line, printed by `bin/cron.sh --repo R`:
 
 - It copies `bin/compasso-run` to `${COMPASSO_HOME:-~/.compasso}/bin`, a path no plugin update moves. `compasso-run` starts `bin/run.sh` of the newest Compasso installed: Claude Code's plugin cache, else the Codex engine.
+- **Machine environment.** Before that, `compasso-run` loads `${COMPASSO_HOME:-~/.compasso}/env/<repository folder name>.env` when it exists (shell syntax, `NAME='value'` per line): what the repository's commands read from the environment on this machine, such as a local database URL. Only its owner may read it (`chmod 600`), or nothing runs. The agent's guard keeps it, like any `.env`, from being read; the values reach the commands, never a prompt. It is a bridge: tests should need no secrets file at all (section on tests).
 - The tech lead runs every `run.lead_minutes` (15), a developer every `run.dev_minutes` (10).
 - The line carries the PATH of the shell it was printed in (cron's own has no `glab`, `gh`, `jq`, `yq` or `claude`) and appends to `.compasso/runs/runner/cron.log`.
 - It refuses a checkout whose persona is not tech lead or developer: the runner works for a team.
@@ -500,6 +501,7 @@ The project's own frameworks first; a default only for an empty area (`templates
 - **Areas:** unit; API and integration; browser e2e; coverage (Cobertura, LCOV or JaCoCo); property-based.
 - **Browser e2e:** Playwright in the project's language where it has an official binding, otherwise Playwright (TypeScript) in `e2e/`.
 - **Detection** (`bin/test-stack.sh detect`): a language is present when its manifests are tracked; for each area, the first framework whose sign appears in manifests, configs, CI or test files; an area whose command is in the config counts as existing.
+- **No secrets file.** The tests run in a fresh clone with no `.env`: they start what they need (a test compose file or Testcontainers) with fixed throwaway values and set their own environment, as CI does. The walking skeleton has it as an acceptance line; a story that adds a run-time dependency adds it to the test setup. `bin/test-stack.sh env` finds a test setup that loads a `.env` (or `.env.<x>`) the repository does not track - test and e2e scripts, test runner configs, test compose files, `conftest.py`, `Makefile`, the configured commands - as a heuristic; setup reports it and the tech lead's next plan starts with the story that fixes it.
 - **Use:** setup records the result as `testing` (`source: existing | default`). Tests use the framework it names; the first story that needs a default area adds it, and never a second framework to an area that has one. The walking skeleton uses the defaults of the chosen stack.
 
 ## 24. Hooks
@@ -509,7 +511,7 @@ One script, `bin/hook.sh <event>`: `hooks/hooks.json` wires it on Claude Code, a
 | Hook | Event | Enforces | On failure |
 |---|---|---|---|
 | Role guard | PreToolUse: Write, Edit, MultiEdit, NotebookEdit, apply_patch, and the files a shell command writes | Compasso's subagents only: the tester writes tests, manifests, test configs and its run folder; the reviewer only `docs/learnings/`; security and the planner nothing. No agent writes `.compasso/project.yaml`, `.claude/`, `.codex/`, `.git/` or outside the repository | denies (fails closed) |
-| Command guard | PreToolUse: Bash, Read; every session | No force-push of the default branch, no `rm -r` outside the repository and temporary folders, no reading or copying secrets (`.env`, private keys, credential files), no download piped into a shell | denies (fails closed) |
+| Command guard | PreToolUse: Bash, Read; every session | No force-push of the default branch, no `rm -r` outside the repository and temporary folders, no reading or copying secrets (`.env`, `*.env`, private keys, credential files; for an env file the reason says to make the tests set their own values, never to ask a person for it), no download piped into a shell | denies (fails closed) |
 | Metrics | PostToolUse on Agent; SubagentStart, SubagentStop | Each subagent run's role, model, tokens and time | silent |
 
 - **Scope.** Plugin hooks fire in every repository; each exits at once outside one with `.compasso/project.yaml`.

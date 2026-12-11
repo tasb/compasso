@@ -24,7 +24,8 @@
 
 3. **Document the architecture as it is:** `/compasso:architect` reads the code and the infrastructure code (Terraform, Bicep, Helm, Compose) and draws the functional view, the main flows and the infrastructure per environment in `.compasso/product/architecture.md`. New people and the security agent start from it. Each story that changes a component or the infrastructure keeps it up to date.
 
-4. **Set up the team and start the runner.** See [A team of agents](team.md) and [Running the team](running.md).
+4. **Make the tests run without a `.env`.** `bin/test-stack.sh env --repo .` shows where the tests load a secrets file the repository does not have. The agents' checkouts have none and may not read one, so the tech lead's first plan makes the tests start what they need (a test compose file or Testcontainers, throwaway values), as CI does. Until then, put the values on each agent machine in `~/.compasso/env/<repository folder name>.env` (chmod 600): the runner loads it.
+5. **Set up the team and start the runner.** See [A team of agents](team.md) and [Running the team](running.md).
 
 ## What changes for the team
 

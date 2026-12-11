@@ -14,6 +14,8 @@ On each agent's machine, in its checkout:
 
 The line starts `~/.compasso/bin/compasso-run`, which runs the newest Compasso installed on the machine, so a plugin update needs no new line. It carries the PATH of the shell you ran `cron.sh` in: cron's own has no `glab`, `gh`, `jq`, `yq` or `claude`. Run `cron.sh` again after installing one of them somewhere new.
 
+Values the repository's commands need on this machine (a local database URL, a dev auth secret) go in `~/.compasso/env/<repository folder name>.env`, one `NAME='value'` per line, with `chmod 600`; `compasso-run` loads it before each run, and refuses to run when others can read it. Never put them in the crontab line, and never give an agent a `.env`: its guard will not read one. It is a bridge until the tests set their own values (`bin/test-stack.sh env`).
+
 To stop an agent, remove its line (`crontab -e`).
 
 ## What a run does

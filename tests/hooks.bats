@@ -92,10 +92,18 @@ dispatch() { jq -cn --arg c "$REPO" --arg t "$1" --arg p "$2" '{hook_event_name:
   [ "$(decision "$(bash_cmd 'grep KEY config/.env.production')")" = deny ]
   [ "$(decision "$(bash_cmd 'cat ~/.ssh/id_rsa')")" = deny ]
   [ "$(decision "$(bash_cmd 'cat .env.example')")" = allow ]
+  [ "$(decision "$(bash_cmd 'cat ~/.compasso/env/app.env')")" = deny ]
   [ "$(decision "$(bash_cmd 'npm test')")" = allow ]
   read_() { jq -cn --arg c "$REPO" --arg f "$1" '{cwd: $c, tool_name: "Read", tool_input: {file_path: $f}}'; }
   [ "$(decision "$(read_ "$REPO/certs/server.pem")")" = deny ]
   [ "$(decision "$(read_ "$REPO/src/env.js")")" = allow ]
+}
+
+@test "command guard: an env file's denial says what to do instead of asking a person for it" {
+  r="$(reason "$(bash_cmd 'cat .env')")"
+  [[ "$r" == *"Never ask a person for this file or its values"* ]] || false
+  [[ "$r" == *"test-stack.sh env --repo ."* ]] || false
+  [[ "$(reason "$(bash_cmd 'cat certs/server.pem')")" != *"test-stack.sh env"* ]] || false
 }
 
 @test "command guard: a download piped into a shell is denied" {

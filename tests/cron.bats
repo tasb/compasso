@@ -51,3 +51,18 @@ cr() { "$ROOT/bin/cron.sh" --repo "$REPO"; }
   [ "$status" -eq 1 ]
   [[ "$output" == *"no Compasso installed"* ]] || false
 }
+
+@test "the launcher loads the machine's env file for the repository, only when no one else can read it" {
+  C="$BATS_TEST_TMPDIR/cache"; d="$C/mkt/compasso/4.0.5"; mkdir -p "$d/.claude-plugin" "$d/bin"
+  echo '{"name": "compasso", "version": "4.0.5"}' > "$d/.claude-plugin/plugin.json"
+  printf '#!/usr/bin/env bash\necho "db=${DATABASE_URL:-none}"\n' > "$d/bin/run.sh"
+  [ "$(COMPASSO_PLUGIN_CACHE="$C" "$ROOT/bin/compasso-run" dev --name ana --repo /work/app)" = "db=none" ]
+  mkdir -p "$COMPASSO_HOME/env"; printf "DATABASE_URL='postgresql://dev:dev@127.0.0.1:5433/app'\n" > "$COMPASSO_HOME/env/app.env"
+  chmod 600 "$COMPASSO_HOME/env/app.env"
+  [ "$(COMPASSO_PLUGIN_CACHE="$C" "$ROOT/bin/compasso-run" dev --name ana --repo /work/app)" = "db=postgresql://dev:dev@127.0.0.1:5433/app" ]
+  [ "$(COMPASSO_PLUGIN_CACHE="$C" "$ROOT/bin/compasso-run" dev --name ana --repo /work/other)" = "db=none" ]
+  chmod 644 "$COMPASSO_HOME/env/app.env"
+  run env COMPASSO_PLUGIN_CACHE="$C" "$ROOT/bin/compasso-run" dev --name ana --repo /work/app
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"app.env can be read by others - chmod 600 it"* ]] || false
+}

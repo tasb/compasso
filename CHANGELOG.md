@@ -2,6 +2,15 @@
 
 Versions follow `version` in `.claude-plugin/plugin.json`. Claude Code updates an installed plugin only when this version changes, so every change users should receive ships in a new version.
 
+## 4.0.5 (2026-12-10)
+
+Tests that need a `.env` no longer stop the developers. Upgrade notes for the agent: [docs/releases/4.0.5.md](docs/releases/4.0.5.md).
+
+- **Tests run with no secrets file.** The walking skeleton (F-0) has it as an acceptance line: in a fresh clone with no `.env`, the test and e2e commands start what they need (a test compose file or Testcontainers) with throwaway values and set their own environment, as CI does. A story that adds a run-time dependency adds it to the test setup too.
+- **`bin/test-stack.sh env`** finds a test setup that loads a `.env` (or `.env.<x>`) the repository does not track: test and e2e scripts, test runner configs, test compose files, `conftest.py`, `Makefile`, the configured commands. Setup and the brownfield guide report it; the tech lead's next plan starts with the story that fixes it.
+- **The machine's env file.** `compasso-run` loads `~/.compasso/env/<repository folder name>.env` (chmod 600, or nothing runs) before each run: the values the commands read from the environment until the tests set their own. No more secrets in the crontab line.
+- **The guard says what to do.** It also blocks reading `*.env`, and when an agent meets an env file it is told never to ask a person for it or its values, and how to make the tests set their own. The developer's build job no longer asks a person for a missing `.env`.
+
 ## 4.0.4 (2026-12-08)
 
 A conflicting pull request no longer stalls the team. Upgrade notes for the agent: [docs/releases/4.0.4.md](docs/releases/4.0.4.md).

@@ -197,7 +197,7 @@ Setup asks which language Compasso writes in: English, Portuguese (Portugal) or 
 
 ## Test frameworks
 
-Compasso uses whatever a project already tests with. For each language and area (unit, API, browser e2e, coverage, property-based) it has a default, used only where the project has nothing yet; the first story that needs one adds it. Setup shows both (`bin/test-stack.sh detect`) and records them as `testing`.
+Compasso uses whatever a project already tests with. For each language and area (unit, API, browser e2e, coverage, property-based) it has a default, used only where the project has nothing yet; the first story that needs one adds it. Setup shows both (`bin/test-stack.sh detect`) and records them as `testing`. Tests run with no `.env`: they start what they need and set their own values, as CI does, because an agent's checkout has no secrets file and may not read one. `bin/test-stack.sh env` finds tests that load one, and the tech lead's next plan starts by fixing them.
 
 | Language | Unit | API | Browser e2e | Coverage | Property-based |
 |---|---|---|---|---|---|
@@ -253,7 +253,7 @@ bin/diagrams.sh write|check --repo .                   # the architecture's diag
 bin/roadmap.sh propose|check|next --repo .             # features into sprints, MVP first
 bin/plan-check.sh --repo .                             # sizes, dependencies, capacity
 bin/present.sh --repo . --out O [--ui F]               # the solution presentation (HTML)
-bin/test-stack.sh detect|write|defaults ...            # test frameworks per language and area
+bin/test-stack.sh detect|write|env|defaults ...        # test frameworks per language and area; env: tests that need a .env
 bin/ci.sh --repo .                                     # the merge request pipeline or pull request workflow
 bin/issue-templates.sh --repo .                        # the work-item formats as issue templates
 bin/verify.sh --repo . --run DIR --story F             # the verify gate

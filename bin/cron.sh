@@ -6,7 +6,8 @@
 # It copies bin/compasso-run to ${COMPASSO_HOME:-$HOME/.compasso}/bin (a path no plugin update moves) and
 # prints the line: the tech lead every run.lead_minutes, a developer every run.dev_minutes, with this shell's
 # PATH (cron's own has no glab, gh, jq, yq or claude) and the output in .compasso/runs/runner/cron.log.
-# It never edits the crontab: a person adds the line (crontab -e).
+# It never edits the crontab: a person adds the line (crontab -e). Values the repository's commands need on this machine
+# go in ${COMPASSO_HOME:-$HOME/.compasso}/env/<repository folder name>.env (chmod 600), which compasso-run loads, never in the line.
 # Exit: 0 | 1 not a team checkout (tech lead or developer), or minutes cron cannot repeat
 set -u
 case "${1:-}" in -h|--help) sed -n '2,/^set -u/s/^# \{0,1\}//p' "$0"; exit 0 ;; esac   # the header above is the help

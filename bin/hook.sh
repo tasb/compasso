@@ -145,7 +145,7 @@ command_guard() {
   case "$tool" in
     Read)
       f="$(jq -r '.tool_input.file_path // ""' <<<"$INPUT")"
-      secret_file "${f##*/}" && deny "reading $f is blocked: it looks like a secret (credentials, keys, .env). A person can read it outside the agent."
+      secret_file "${f##*/}" && deny "reading $f is blocked: it looks like a secret (credentials, keys, .env). A person can read it outside the agent.$(env_hint "${f##*/}")"
       return 0 ;;
     Bash|shell|local_shell|exec_command|container.exec) ;;
     *) return 0 ;;
@@ -174,17 +174,21 @@ command_guard() {
   fi
   # reading secrets
   if grep -qE '(^|[;&|[:space:]])(cat|less|more|head|tail|grep|egrep|rg|awk|sed|bat|strings|xxd|od|base64|source|\.|cp|scp|curl)[[:space:]]' <<<"$cmd"; then
-    for f in $cmd; do f="${f//[\'\"]/}"; secret_file "${f##*/}" && deny "reading or copying $f is blocked: it looks like a secret (credentials, keys, .env). A person can do it outside the agent."; done
+    for f in $cmd; do f="${f//[\'\"]/}"; secret_file "${f##*/}" && deny "reading or copying $f is blocked: it looks like a secret (credentials, keys, .env). A person can do it outside the agent.$(env_hint "${f##*/}")"; done
   fi
   # a download piped into a shell
   grep -qE '(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da|k)?sh([[:space:]]|$)' <<<"$cmd" &&
     deny "piping a download into a shell is blocked: download it, read it, then run it"
   return 0
 }
+env_hint() { # basename -> what to do instead, for an env file
+  case "$1" in .env|.env.*|*.env) ;; *) return 0 ;; esac
+  printf ' %s' "Never ask a person for this file or its values. A command that needs them reads the environment: the runner loads the machine's ${COMPASSO_HOME:-~/.compasso}/env/<repository>.env (bin/compasso-run). Tests should not need it at all: bash \${CLAUDE_PLUGIN_ROOT}/bin/test-stack.sh env --repo . shows where they load it; make them start what they need and set their own values, as CI does."
+}
 secret_file() { # basename -> 0 when it looks like a secret
   case "$1" in
     .env.example|.env.sample|.env.template|.env.dist) return 1 ;;
-    .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa|id_rsa.*|id_ed25519|id_ed25519.*|id_ecdsa|credentials.json|.npmrc|.netrc|.pypirc|*.keystore|*.jks) return 0 ;;
+    .env|.env.*|*.env|*.pem|*.key|*.p12|*.pfx|id_rsa|id_rsa.*|id_ed25519|id_ed25519.*|id_ecdsa|credentials.json|.npmrc|.netrc|.pypirc|*.keystore|*.jks) return 0 ;;
   esac
   return 1
 }

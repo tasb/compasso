@@ -86,3 +86,32 @@ func TestAdd(t *testing.T) { _ = httptest.NewRecorder() }'
   [ "$output" = 0 ]
   [ "$(yq '[.languages[].areas.coverage | select(.command == null or .report == null)] | length' "$ROOT/templates/test-defaults.yaml")" = 0 ]
 }
+
+@test "env: a test setup that loads a .env the repository does not have is listed, with the file and line" {
+  add package.json '{"scripts": {"dev": "dotenv -e .env next dev", "test": "vitest", "e2e": "dotenv -e .env.local -- playwright test"}}'
+  add vitest.config.ts "import 'dotenv/config'"
+  add e2e/playwright.config.ts $'import { config } from \'dotenv\'\nconfig({ path: \'.env.test\' })'
+  add e2e/.env.test 'BASE_URL=http://localhost:3000'
+  add docker-compose.test.yml $'services:\n  db:\n    env_file:\n      - .env'
+  add docker-compose.yml $'services:\n  app:\n    env_file: .env'
+  add conftest.py $'from dotenv import load_dotenv\nload_dotenv()'
+  run ts env --json
+  [ "$status" -eq 0 ]
+  [ "$(jq -c 'sort_by(.file)' <<<"$output")" = \
+    '[{"file":"conftest.py","line":2,"uses":".env"},{"file":"docker-compose.test.yml","line":4,"uses":".env"},{"file":"package.json","line":0,"uses":".env.local"},{"file":"vitest.config.ts","line":1,"uses":".env"}]' ]
+  run ts env
+  [[ "$output" == *"vitest.config.ts:1: .env"* ]] || false
+  [[ "$output" == *"set their own environment, as CI does"* ]] || false
+}
+
+@test "env: tests that set their own values, or load a file the repository tracks or an example, are not listed" {
+  add package.json '{"scripts": {"test": "DOTENV_CONFIG_PATH=.env.example node -r dotenv/config node_modules/.bin/vitest", "e2e": "dotenv -e .env.e2e -- playwright test", "dev": "dotenv -- next dev"}}'
+  add .env.e2e 'DATABASE_URL=postgresql://test:test@127.0.0.1:5439/test'
+  add jest.config.js "require('dotenv').config({ path: '.env.example' })"
+  run ts env --json
+  [ "$output" = '[]' ]
+  run ts env
+  [ "$output" = "test-stack: the tests load no secrets file the repository lacks" ]
+  cfg_set '.commands.e2e = "env-cmd -f .env.local npm run e2e"'
+  [ "$(ts env --json | jq -c '.[] | {file, uses}')" = '{"file":".compasso/project.yaml (.commands.e2e)","uses":".env.local"}' ]
+}

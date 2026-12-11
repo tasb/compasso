@@ -6,6 +6,12 @@
 #                                               (existing) or the default Compasso would use (default)
 #   test-stack.sh write    --repo R             record the result as `testing` in .compasso/project.yaml
 #   test-stack.sh defaults --lang ID [--json]   the defaults of one language (for a new repository)
+#   test-stack.sh env      --repo R [--json]    where the tests load a secrets file (.env, .env.<x>) the repository does
+#                                               not track: test and e2e scripts, test runner configs, test compose
+#                                               files, conftest.py, Makefile and the configured commands. An agent's
+#                                               checkout has no such file and its guard keeps it from reading one;
+#                                               tests should start what they need and set their own values, as CI does.
+#                                               A heuristic, a lead and never proof -> [{file, line, uses}]
 #
 # Areas: unit, api (API and integration), e2e (browser), coverage, property (property-based).
 # An area is also existing when the project's config already has its command: commands.test (unit),
@@ -87,6 +93,37 @@ EOF
   printf '%s\n' "$out"
 }
 
+env_signs() { # -> JSON [{file, line, uses}]: a test setup that loads a .env file the repository does not track
+  local files cands f out='[]' n text uses s
+  files="$(tracked)"
+  cands="$(printf '%s\n' "$files" | grep -E '(^|/)(Makefile|conftest\.py|pytest\.ini|[^/]*(playwright|vitest|jest|cypress)\.config\.[a-z]+|[^/]*compose[^/]*(test|e2e|ci)[^/]*\.ya?ml|[^/]*(test|e2e|ci)[^/]*compose[^/]*\.ya?ml)$')"
+  hit() { # file line text: the .env file it names (dotenv with no name loads .env), unless the repository tracks it
+    uses="$(printf '%s' "$3" | grep -oE '\.env(\.[A-Za-z0-9_-]+)?' | grep -vE '^\.env\.(example|sample|template|dist)$' | head -1)"
+    if [ -z "$uses" ]; then
+      printf '%s' "$3" | grep -qE '\.env\.(example|sample|template|dist)' && return 0
+      printf '%s' "$3" | grep -qE 'dotenv/config|load_dotenv\([[:space:]]*\)|dotenv[^ ]*\.config\([[:space:]]*\)|^[[:space:]]*config\([[:space:]]*\)|dotenv[[:space:]]+--' || return 0   # these load .env
+      uses=.env
+    fi
+    printf '%s\n' "$files" | grep -qxF "$uses" && return 0
+    printf '%s\n' "$files" | grep -qE "/$(printf '%s' "$uses" | sed 's/\./\\./g')\$" && return 0
+    out="$(jq -c --arg f "$1" --argjson l "$2" --arg u "$uses" '. + [{file: $f, line: $l, uses: $u}]' <<<"$out")"
+  }
+  for f in $cands; do
+    while IFS=: read -r n text; do [ -n "$n" ] && hit "$f" "$n" "$text"; done < <(
+      grep -nE 'dotenv|load_dotenv|env_file|env_files|--env-file|env-cmd|^-?include[[:space:]]+[^[:space:]]*\.env|^[[:space:]]*-[[:space:]]*[./]*\.env' "$REPO/$f" 2>/dev/null)
+  done
+  for f in $(printf '%s\n' "$files" | grep -E '(^|/)package\.json$'); do
+    while IFS=$'\t' read -r s text; do
+      [ -n "$s" ] && printf '%s' "$text" | grep -qE 'dotenv|--env-file|env-cmd|\.env' && hit "$f" 0 "$text"
+    done < <(jq -r '.scripts // {} | to_entries[] | select(.key | test("test|e2e"; "i")) | "\(.key)\t\(.value)"' "$REPO/$f" 2>/dev/null)
+  done
+  for s in .commands.test .commands.e2e; do
+    text="$(cfg "$s")"
+    [ -n "$text" ] && printf '%s' "$text" | grep -qE 'dotenv|--env-file|env-cmd|\.env' && hit ".compasso/project.yaml ($s)" 0 "$text"
+  done
+  printf '%s\n' "$out"
+}
+
 show() { # detect JSON -> table
   jq -r '
     if length == 0 then "No language found yet: the walking skeleton picks the stack, and its tests use that language'"'"'s defaults (test-stack.sh defaults --lang <id>)."
@@ -103,10 +140,19 @@ case "$CMD" in
     T="$(jq -c 'map({key: .lang, value: (.areas | map_values({use, source}))}) | from_entries' <<<"$r")" \
       yq -i '.testing = (strenv(T) | from_json)' "$REPO/.compasso/project.yaml" || exit 1
     echo "test-stack: recorded $(jq length <<<"$r") language(s) as testing in .compasso/project.yaml" ;;
+  env)
+    r="$(env_signs)" || exit 1
+    if [ "$JSON" -eq 1 ]; then printf '%s\n' "$r"
+    elif [ "$(jq length <<<"$r")" -eq 0 ]; then echo "test-stack: the tests load no secrets file the repository lacks"
+    else
+      echo "test-stack: the tests load a secrets file the repository does not have - an agent's checkout has none, and may not read one:"
+      jq -r '.[] | "  \(.file)\(if .line > 0 then ":\(.line)" else "" end): \(.uses)"' <<<"$r"
+      echo "Make them start what they need (a test compose or Testcontainers, fixed throwaway values) and set their own environment, as CI does."
+    fi ;;
   defaults)
     [ -n "$LANG_ID" ] || { echo "test-stack: defaults needs --lang ($(jq -r '.languages | keys_unsorted | join(", ")' <<<"$catalog"))" >&2; exit 2; }
     d="$(jq -c --arg l "$LANG_ID" '.languages[$l] // empty | {lang: $l, name, areas: (.areas | map_values({use: .default, source: "default"} + (if .command then {command, report} else {} end)))}' <<<"$catalog")"
     [ -n "$d" ] || { echo "test-stack: unknown language '$LANG_ID'" >&2; exit 2; }
     if [ "$JSON" -eq 1 ]; then printf '%s\n' "$d"; else show "[$d]"; fi ;;
-  *) echo "usage: test-stack.sh detect|write|defaults ..." >&2; exit 2 ;;
+  *) echo "usage: test-stack.sh detect|write|env|defaults ..." >&2; exit 2 ;;
 esac

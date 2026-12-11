@@ -3,10 +3,14 @@
 # It starts bin/run.sh of the newest Compasso installed: Claude Code's plugin cache
 # (<cache>/<marketplace>/compasso/<version>/, the cache ~/.claude/plugins/cache or $COMPASSO_PLUGIN_CACHE),
 # else the Codex engine (<home>/engine, bin/install-codex.sh).
+# Before that it loads <home>/env/<repository folder name>.env when there is one: the values the repository's commands
+# read from the environment on this machine (a local database URL, a dev auth secret), so no .env file is needed in the
+# checkout, where the agent's guard keeps it from being read. Shell syntax (NAME='value', one per line); only its owner
+# may read it (chmod 600), or nothing runs.
 #
 #   compasso-run lead|dev [run.sh's options]
 #
-# Exit: run.sh's | 1 no Compasso installed
+# Exit: run.sh's | 1 no Compasso installed, or an env file others can read or that fails to load
 set -u
 case "${1:-}" in -h|--help) sed -n '2,/^set -u/s/^# \{0,1\}//p' "$0"; exit 0 ;; esac   # the header above is the help
 
@@ -30,4 +34,14 @@ for f in "$CACHE"/*/compasso/*/.claude-plugin/plugin.json; do
 done
 [ -n "$root" ] || { [ -f "$HOME_DIR/engine/bin/run.sh" ] && root="$HOME_DIR/engine"; }
 [ -n "$root" ] || { echo "compasso-run: no Compasso installed (Claude Code plugin or Codex engine)" >&2; exit 1; }
+repo="" prev=""
+for a in "$@"; do [ "$prev" = --repo ] && repo="$a"; prev="$a"; done
+envf="$HOME_DIR/env/$(basename "${repo:-$PWD}").env"
+if [ -f "$envf" ]; then
+  case "$(ls -l "$envf" | cut -c5-10)" in
+    ------) ;;
+    *) echo "compasso-run: $envf can be read by others - chmod 600 it" >&2; exit 1 ;;
+  esac
+  set -a; . "$envf" || { echo "compasso-run: cannot load $envf" >&2; exit 1; }; set +a
+fi
 exec bash "$root/bin/run.sh" "$@"

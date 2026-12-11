@@ -43,6 +43,8 @@ Ask one topic at a time, show the default, and accept "default" as an answer. Ne
 
    **Test frameworks.** `bash ${CLAUDE_PLUGIN_ROOT}/bin/test-stack.sh detect --repo .` shows, per language and area (unit, API, browser e2e, coverage, property-based), what the project already uses, and Compasso's default where it has nothing. Defaults never replace what exists: they fill only empty areas, and are added by the first story that needs them. Let the user change any default, then `bash ${CLAUDE_PLUGIN_ROOT}/bin/test-stack.sh write --repo .` (edit `testing` in the config for their changes). When there is no coverage command and coverage shows a default, propose its `command` and `report` from `test-stack.sh detect --json`.
 
+   **Tests without secrets files.** `bash ${CLAUDE_PLUGIN_ROOT}/bin/test-stack.sh env --repo .` lists where the tests load a `.env` (or another secrets file) the repository does not have. The agents' checkouts have none and may not read one, so such tests block the developers. When it lists something, say so: the tech lead's first plan opens a story to make the tests start what they need and set their own values; until it is merged, the values go in each agent machine's `~/.compasso/env/<repository folder name>.env` (chmod 600), which the runner loads.
+
    **Tests.** Show `test_paths` (what counts as a test file; in `production` the tester writes them and the developer never changes them) and adjust it to the repo's layout.
 
    **Pipeline.** Ask for the CI image that has the repo's toolchain (`ci.image`, for example the image the repo's CI already uses), then, once step 8 has written every answer (the stage among them: in `mvp` the pipeline leaves out e2e and coverage), run `bash ${CLAUDE_PLUGIN_ROOT}/bin/ci.sh --repo .`.
